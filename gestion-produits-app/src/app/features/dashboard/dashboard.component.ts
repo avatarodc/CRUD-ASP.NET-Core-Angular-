@@ -1,8 +1,8 @@
 import { Component, OnInit, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { AuthService } from '../../../core/services/auth.service';
-import { UserService } from '../../../core/services/user.service';
-import { DashboardStats } from '../../../shared/models/user.model';
+import { AuthService } from '../../core/services/auth.service';
+import { UserService } from '../../core/services/user.service';
+import { DashboardStats } from '../../shared/models/user.model';
 
 @Component({
   selector: 'app-dashboard',

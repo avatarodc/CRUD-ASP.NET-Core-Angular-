@@ -1,13 +1,13 @@
 import { Component, OnInit, signal } from '@angular/core';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { CommonModule } from '@angular/common';
-import { UserService } from '../../../core/services/user.service';
-import { User, PagedResult } from '../../../shared/models/user.model';
+import { UserService } from '../../core/services/user.service';
+import { User, PagedResult } from '../../shared/models/user.model';
 
 @Component({
   selector: 'app-users',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule],
+  imports: [CommonModule, ReactiveFormsModule, FormsModule],
   templateUrl: './users.component.html',
   styleUrl: './users.component.css'
 })
@@ -37,7 +37,7 @@ export class UsersComponent implements OnInit {
   load() {
     this.loading.set(true);
     this.userService.getAll(this.page, 10, this.search, this.role).subscribe({
-      next:  r  => { this.result.set(r); this.loading.set(false); },
+      next:  (r: PagedResult<User>) => { this.result.set(r); this.loading.set(false); },
       error: () => this.loading.set(false)
     });
   }
@@ -79,7 +79,7 @@ export class UsersComponent implements OnInit {
         this.load();
         setTimeout(() => this.success.set(''), 3000);
       },
-      error: err => {
+      error: (err: any) => {
         this.saving.set(false);
         this.error.set(err.error?.message ?? 'Une erreur est survenue');
       }
@@ -94,7 +94,7 @@ export class UsersComponent implements OnInit {
     if (!confirm(`Supprimer ${user.firstName} ${user.lastName} ?`)) return;
     this.userService.delete(user.id).subscribe({
       next: () => { this.success.set('Utilisateur supprimé'); this.load(); setTimeout(() => this.success.set(''), 3000); },
-      error: err => this.error.set(err.error?.message ?? 'Erreur suppression')
+      error: (err: any) => this.error.set(err.error?.message ?? 'Erreur suppression')
     });
   }
 

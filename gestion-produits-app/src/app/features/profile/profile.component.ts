@@ -1,7 +1,7 @@
 import { Component, OnInit, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { AuthService } from '../../../core/services/auth.service';
-import { UserService } from '../../../core/services/user.service';
+import { AuthService } from '../../core/services/auth.service';
+import { UserService } from '../../core/services/user.service';
 
 @Component({
   selector: 'app-profile',
@@ -53,7 +53,7 @@ export class ProfileComponent implements OnInit {
         this.savingProfile.set(false);
         this.profileMsg.set('Profil mis à jour avec succès');
       },
-      error: err => {
+      error: (err: any) => {
         this.savingProfile.set(false);
         this.profileError.set(err.error?.message ?? 'Erreur lors de la mise à jour');
       }
@@ -72,7 +72,7 @@ export class ProfileComponent implements OnInit {
         this.passwordMsg.set('Mot de passe modifié avec succès');
         this.passwordForm.reset();
       },
-      error: err => {
+      error: (err: any) => {
         this.savingPassword.set(false);
         this.passwordError.set(err.error?.message ?? 'Erreur lors du changement de mot de passe');
       }

@@ -1,7 +1,7 @@
 import { Component, OnInit, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { UserService } from '../../../core/services/user.service';
-import { DashboardStats, User } from '../../../shared/models/user.model';
+import { UserService } from '../../core/services/user.service';
+import { DashboardStats, User } from '../../shared/models/user.model';
 
 @Component({
   selector: 'app-admin',
@@ -18,8 +18,8 @@ export class AdminComponent implements OnInit {
   constructor(private userService: UserService) {}
 
   ngOnInit() {
-    this.userService.getStats().subscribe(s => this.stats.set(s));
-    this.userService.getAll(1, 100).subscribe(r => {
+    this.userService.getStats().subscribe((s: DashboardStats) => this.stats.set(s));
+    this.userService.getAll(1, 100).subscribe((r: any) => {
       this.users.set(r.items);
       this.loading.set(false);
     });
