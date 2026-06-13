@@ -1,0 +1,95 @@
+<div class="page">
+
+  <div class="page-header">
+    <div>
+      <p class="page-eyebrow">Administration</p>
+      <h1 class="page-title">Panneau admin</h1>
+    </div>
+    <button class="btn-export" (click)="exportCsv()">
+      <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/>
+        <polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>
+      </svg>
+      Exporter CSV
+    </button>
+  </div>
+
+  @if (stats()) {
+    <div class="stats-section">
+      <div class="stat-row">
+        <div class="stat-block">
+          <span class="stat-num">{{ stats()!.total }}</span>
+          <span class="stat-lbl">Total</span>
+        </div>
+        <div class="stat-block">
+          <span class="stat-num text-green">{{ stats()!.active }}</span>
+          <span class="stat-lbl">Actifs</span>
+        </div>
+        <div class="stat-block">
+          <span class="stat-num text-red">{{ stats()!.inactive }}</span>
+          <span class="stat-lbl">Inactifs</span>
+        </div>
+        <div class="stat-block">
+          <span class="stat-num text-amber">{{ stats()!.admins }}</span>
+          <span class="stat-lbl">Admins</span>
+        </div>
+        <div class="stat-block">
+          <span class="stat-num text-blue">{{ stats()!.newToday }}</span>
+          <span class="stat-lbl">Aujourd'hui</span>
+        </div>
+      </div>
+
+      <div class="progress-section">
+        <div class="progress-item">
+          <div class="progress-header">
+            <span>Taux d'activation</span>
+            <span class="progress-pct text-green">{{ activeRate }}%</span>
+          </div>
+          <div class="progress-bar">
+            <div class="progress-fill green" [style.width.%]="activeRate"></div>
+          </div>
+        </div>
+
+        <div class="progress-item">
+          <div class="progress-header">
+            <span>Taux admin</span>
+            <span class="progress-pct text-amber">{{ adminRate }}%</span>
+          </div>
+          <div class="progress-bar">
+            <div class="progress-fill amber" [style.width.%]="adminRate"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="table-card">
+      <div class="table-header-row">
+        <h3 class="table-title">Liste complète ({{ users().length }} utilisateurs)</h3>
+      </div>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Utilisateur</th><th>Email</th><th>Rôle</th><th>Statut</th><th>Inscrit le</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (u of users(); track u.id) {
+              <tr class="data-row">
+                <td class="td-user">
+                  <div class="user-av">{{ u.firstName.charAt(0) }}{{ u.lastName.charAt(0) }}</div>
+                  {{ u.firstName }} {{ u.lastName }}
+                </td>
+                <td class="td-muted">{{ u.email }}</td>
+                <td><span class="badge" [class.admin]="u.role==='Admin'">{{ u.role }}</span></td>
+                <td><span class="badge-status" [class.off]="!u.isActive">{{ u.isActive ? 'Actif' : 'Inactif' }}</span></td>
+                <td class="td-muted">{{ u.createdAt | date:'dd/MM/yyyy' }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </div>
+  }
+
+</div>

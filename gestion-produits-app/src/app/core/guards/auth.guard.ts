@@ -11,5 +11,13 @@ export const authGuard: CanActivateFn = () => {
 export const guestGuard: CanActivateFn = () => {
   const auth   = inject(AuthService);
   const router = inject(Router);
-  return auth.isLoggedIn() ? router.createUrlTree(['/produits']) : true;
+  return auth.isLoggedIn() ? router.createUrlTree(['/dashboard']) : true;
+};
+
+export const adminGuard: CanActivateFn = () => {
+  const auth   = inject(AuthService);
+  const router = inject(Router);
+  if (!auth.isLoggedIn()) return router.createUrlTree(['/auth/login']);
+  if (!auth.isAdmin())    return router.createUrlTree(['/dashboard']);
+  return true;
 };

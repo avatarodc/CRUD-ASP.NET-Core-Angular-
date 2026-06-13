@@ -1,0 +1,153 @@
+<div class="page">
+
+  <div class="page-header">
+    <div>
+      <p class="page-eyebrow">Administration</p>
+      <h1 class="page-title">Utilisateurs</h1>
+    </div>
+    <button class="btn-primary" (click)="openCreate()">
+      <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+        <path d="M12 5v14M5 12h14"/>
+      </svg>
+      Nouvel utilisateur
+    </button>
+  </div>
+
+  @if (success()) { <div class="alert alert-success">{{ success() }}</div> }
+  @if (error())   { <div class="alert alert-error">{{ error() }}</div> }
+
+  <div class="toolbar">
+    <div class="search-wrap">
+      <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+        <circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/>
+      </svg>
+      <input type="text" class="search-input" placeholder="Rechercher…" (input)="onSearch($event)">
+    </div>
+    <select class="role-select" [(ngModel)]="role" (ngModelChange)="page=1;load()" [ngModelOptions]="{standalone:true}">
+      <option value="">Tous les rôles</option>
+      <option value="User">User</option>
+      <option value="Admin">Admin</option>
+    </select>
+  </div>
+
+  <div class="table-card">
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Utilisateur</th>
+            <th>Email</th>
+            <th>Rôle</th>
+            <th>Statut</th>
+            <th>Inscrit le</th>
+            <th class="th-actions">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (user of result()?.items; track user.id) {
+            <tr class="data-row">
+              <td class="td-user">
+                <div class="user-avatar">{{ user.firstName.charAt(0) }}{{ user.lastName.charAt(0) }}</div>
+                <span>{{ user.firstName }} {{ user.lastName }}</span>
+              </td>
+              <td class="td-muted">{{ user.email }}</td>
+              <td>
+                <span class="role-badge" [class.admin]="user.role === 'Admin'">{{ user.role }}</span>
+              </td>
+              <td>
+                <span class="status-badge" [class.inactive]="!user.isActive">
+                  {{ user.isActive ? 'Actif' : 'Inactif' }}
+                </span>
+              </td>
+              <td class="td-muted">{{ user.createdAt | date:'dd/MM/yyyy' }}</td>
+              <td class="td-actions">
+                <button class="action-btn edit" (click)="openEdit(user)">Modifier</button>
+                <button class="action-btn toggle" (click)="toggleActive(user)">
+                  {{ user.isActive ? 'Désactiver' : 'Activer' }}
+                </button>
+                <button class="action-btn delete" (click)="deleteUser(user)">Supprimer</button>
+              </td>
+            </tr>
+          } @empty {
+            <tr class="empty-row">
+              <td colspan="6">
+                <div class="empty-state">
+                  <p class="empty-title">Aucun utilisateur trouvé</p>
+                </div>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+
+    @if ((result()?.totalPages ?? 0) > 1) {
+      <div class="pagination">
+        @for (p of pages; track p) {
+          <button class="page-btn" [class.active]="p === page" (click)="goToPage(p)">{{ p }}</button>
+        }
+      </div>
+    }
+
+    <div class="table-footer">
+      {{ result()?.totalCount ?? 0 }} utilisateur(s) au total
+    </div>
+  </div>
+
+</div>
+
+<!-- Modal -->
+@if (showModal()) {
+  <div class="modal-overlay" (click)="closeModal()">
+    <div class="modal" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <h2 class="modal-title">{{ editUser() ? 'Modifier' : 'Créer' }} un utilisateur</h2>
+        <button class="modal-close" (click)="closeModal()">✕</button>
+      </div>
+
+      <form [formGroup]="form" (ngSubmit)="onSubmit()" class="modal-form">
+        <div class="form-row">
+          <div class="field">
+            <label class="field-label">Prénom</label>
+            <input type="text" class="field-input" formControlName="firstName"
+                   [class.invalid]="isInvalid('firstName')">
+          </div>
+          <div class="field">
+            <label class="field-label">Nom</label>
+            <input type="text" class="field-input" formControlName="lastName"
+                   [class.invalid]="isInvalid('lastName')">
+          </div>
+        </div>
+
+        @if (!editUser()) {
+          <div class="field">
+            <label class="field-label">Email</label>
+            <input type="email" class="field-input" formControlName="email"
+                   [class.invalid]="isInvalid('email')">
+          </div>
+          <div class="field">
+            <label class="field-label">Mot de passe</label>
+            <input type="password" class="field-input" formControlName="password"
+                   [class.invalid]="isInvalid('password')">
+          </div>
+        }
+
+        <div class="field">
+          <label class="field-label">Rôle</label>
+          <select class="field-input" formControlName="role">
+            <option value="User">User</option>
+            <option value="Admin">Admin</option>
+          </select>
+        </div>
+
+        <div class="modal-actions">
+          <button type="button" class="btn-cancel" (click)="closeModal()">Annuler</button>
+          <button type="submit" class="btn-primary" [disabled]="saving()">
+            @if (saving()) { <span class="spinner"></span> }
+            {{ editUser() ? 'Enregistrer' : 'Créer' }}
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+}

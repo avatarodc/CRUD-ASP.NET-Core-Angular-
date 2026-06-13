@@ -1,0 +1,97 @@
+<div class="page">
+
+  <div class="page-header">
+    <p class="page-eyebrow">Compte</p>
+    <h1 class="page-title">Mon profil</h1>
+  </div>
+
+  <div class="profile-grid">
+
+    <!-- Informations personnelles -->
+    <div class="card">
+      <div class="card-header">
+        <div class="card-avatar">
+          {{ auth.currentUser()?.firstName?.charAt(0) }}{{ auth.currentUser()?.lastName?.charAt(0) }}
+        </div>
+        <div>
+          <h2 class="card-title">Informations personnelles</h2>
+          <p class="card-sub">{{ auth.currentUser()?.email }}</p>
+        </div>
+      </div>
+
+      @if (profileMsg()) {
+        <div class="alert alert-success">{{ profileMsg() }}</div>
+      }
+      @if (profileError()) {
+        <div class="alert alert-error">{{ profileError() }}</div>
+      }
+
+      <form [formGroup]="profileForm" (ngSubmit)="onSaveProfile()">
+        <div class="form-row">
+          <div class="field">
+            <label class="field-label">Prénom</label>
+            <input type="text" class="field-input" formControlName="firstName"
+                   [class.invalid]="isInvalid(profileForm, 'firstName')">
+            @if (isInvalid(profileForm, 'firstName')) {
+              <span class="field-error">Prénom requis (min. 2 car.)</span>
+            }
+          </div>
+          <div class="field">
+            <label class="field-label">Nom</label>
+            <input type="text" class="field-input" formControlName="lastName"
+                   [class.invalid]="isInvalid(profileForm, 'lastName')">
+            @if (isInvalid(profileForm, 'lastName')) {
+              <span class="field-error">Nom requis (min. 2 car.)</span>
+            }
+          </div>
+        </div>
+        <div class="field">
+          <label class="field-label">Rôle</label>
+          <input type="text" class="field-input" [value]="auth.currentUser()?.role" disabled>
+        </div>
+        <div class="form-actions">
+          <button type="submit" class="btn-primary" [disabled]="savingProfile()">
+            @if (savingProfile()) { <span class="spinner"></span> } Enregistrer
+          </button>
+        </div>
+      </form>
+    </div>
+
+    <!-- Changer le mot de passe -->
+    <div class="card">
+      <div class="card-header-simple">
+        <h2 class="card-title">Sécurité</h2>
+        <p class="card-sub">Changer votre mot de passe</p>
+      </div>
+
+      @if (passwordMsg()) {
+        <div class="alert alert-success">{{ passwordMsg() }}</div>
+      }
+      @if (passwordError()) {
+        <div class="alert alert-error">{{ passwordError() }}</div>
+      }
+
+      <form [formGroup]="passwordForm" (ngSubmit)="onChangePassword()">
+        <div class="field">
+          <label class="field-label">Mot de passe actuel</label>
+          <input type="password" class="field-input" formControlName="currentPassword"
+                 placeholder="••••••••" [class.invalid]="isInvalid(passwordForm, 'currentPassword')">
+        </div>
+        <div class="field">
+          <label class="field-label">Nouveau mot de passe</label>
+          <input type="password" class="field-input" formControlName="newPassword"
+                 placeholder="Min. 6 caractères" [class.invalid]="isInvalid(passwordForm, 'newPassword')">
+          @if (isInvalid(passwordForm, 'newPassword')) {
+            <span class="field-error">Min. 6 caractères requis</span>
+          }
+        </div>
+        <div class="form-actions">
+          <button type="submit" class="btn-primary" [disabled]="savingPassword()">
+            @if (savingPassword()) { <span class="spinner"></span> } Changer le mot de passe
+          </button>
+        </div>
+      </form>
+    </div>
+
+  </div>
+</div>

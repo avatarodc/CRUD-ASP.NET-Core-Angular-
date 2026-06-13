@@ -1,0 +1,148 @@
+<div class="page">
+
+  <div class="page-header">
+    <div>
+      <p class="page-eyebrow">Accueil</p>
+      <h1 class="page-title">Tableau de bord</h1>
+    </div>
+  </div>
+
+  <div class="welcome-card">
+    <div class="welcome-avatar">
+      {{ auth.currentUser()?.firstName?.charAt(0) }}{{ auth.currentUser()?.lastName?.charAt(0) }}
+    </div>
+    <div class="welcome-text">
+      <h2 class="welcome-name">Bonjour, {{ auth.currentUser()?.firstName }} 👋</h2>
+      <p class="welcome-sub">{{ auth.currentUser()?.role }} · {{ auth.currentUser()?.email }}</p>
+    </div>
+    <div class="welcome-badge">{{ auth.currentUser()?.role }}</div>
+  </div>
+
+  @if (auth.isAdmin() && stats()) {
+    <div class="stats-grid">
+      <div class="stat-card">
+        <div class="stat-icon stat-icon--blue">
+          <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+            <path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/>
+            <path d="M23 21v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75"/>
+          </svg>
+        </div>
+        <div class="stat-info">
+          <span class="stat-value">{{ stats()!.total }}</span>
+          <span class="stat-label">Utilisateurs</span>
+        </div>
+      </div>
+
+      <div class="stat-card">
+        <div class="stat-icon stat-icon--green">
+          <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+            <path d="M20 6L9 17l-5-5"/>
+          </svg>
+        </div>
+        <div class="stat-info">
+          <span class="stat-value">{{ stats()!.active }}</span>
+          <span class="stat-label">Actifs</span>
+        </div>
+      </div>
+
+      <div class="stat-card">
+        <div class="stat-icon stat-icon--red">
+          <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/>
+          </svg>
+        </div>
+        <div class="stat-info">
+          <span class="stat-value">{{ stats()!.inactive }}</span>
+          <span class="stat-label">Inactifs</span>
+        </div>
+      </div>
+
+      <div class="stat-card">
+        <div class="stat-icon stat-icon--amber">
+          <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+            <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
+          </svg>
+        </div>
+        <div class="stat-info">
+          <span class="stat-value">{{ stats()!.admins }}</span>
+          <span class="stat-label">Admins</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="new-today">
+      <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="10"/><path d="M12 8v4l3 3"/>
+      </svg>
+      <strong>{{ stats()!.newToday }}</strong> nouveau{{ stats()!.newToday > 1 ? 'x' : '' }} utilisateur{{ stats()!.newToday > 1 ? 's' : '' }} aujourd'hui
+    </div>
+  }
+
+  <div class="actions-grid">
+    <a routerLink="/produits" class="action-card">
+      <div class="action-icon">
+        <svg width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+          <path d="M20 7H4a2 2 0 00-2 2v10a2 2 0 002 2h16a2 2 0 002-2V9a2 2 0 00-2-2z"/>
+          <path d="M16 21V5a2 2 0 00-2-2h-4a2 2 0 00-2 2v16"/>
+        </svg>
+      </div>
+      <div class="action-text">
+        <span class="action-title">Produits</span>
+        <span class="action-sub">Gérer le catalogue</span>
+      </div>
+      <svg class="action-arrow" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <path d="M5 12h14M12 5l7 7-7 7"/>
+      </svg>
+    </a>
+
+    <a routerLink="/profile" class="action-card">
+      <div class="action-icon">
+        <svg width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+          <path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/>
+        </svg>
+      </div>
+      <div class="action-text">
+        <span class="action-title">Mon profil</span>
+        <span class="action-sub">Modifier mes informations</span>
+      </div>
+      <svg class="action-arrow" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <path d="M5 12h14M12 5l7 7-7 7"/>
+      </svg>
+    </a>
+
+    @if (auth.isAdmin()) {
+      <a routerLink="/users" class="action-card">
+        <div class="action-icon action-icon--admin">
+          <svg width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+            <path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/>
+            <path d="M23 21v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75"/>
+          </svg>
+        </div>
+        <div class="action-text">
+          <span class="action-title">Utilisateurs</span>
+          <span class="action-sub">Gérer les comptes</span>
+        </div>
+        <svg class="action-arrow" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path d="M5 12h14M12 5l7 7-7 7"/>
+        </svg>
+      </a>
+
+      <a routerLink="/admin" class="action-card">
+        <div class="action-icon action-icon--admin">
+          <svg width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+            <rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/>
+            <rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/>
+          </svg>
+        </div>
+        <div class="action-text">
+          <span class="action-title">Administration</span>
+          <span class="action-sub">Statistiques & exports</span>
+        </div>
+        <svg class="action-arrow" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path d="M5 12h14M12 5l7 7-7 7"/>
+        </svg>
+      </a>
+    }
+  </div>
+
+</div>

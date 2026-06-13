@@ -45,6 +45,11 @@ export class AuthService {
     return localStorage.getItem('access_token');
   }
 
+  updateLocalUser(user: User) {
+    localStorage.setItem('current_user', JSON.stringify(user));
+    this._currentUser.set(user);
+  }
+
   private storeSession(res: AuthResponse) {
     localStorage.setItem('access_token',  res.accessToken);
     localStorage.setItem('refresh_token', res.refreshToken);
