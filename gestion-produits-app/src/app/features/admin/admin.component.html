@@ -14,7 +14,29 @@
     </button>
   </div>
 
-  @if (stats()) {
+  @if (loading()) {
+    <div class="skel-stats">
+      @for (i of [1,2,3,4,5]; track i) {
+        <div class="skel-stat-block">
+          <span class="skel skel-num"></span>
+          <span class="skel skel-lbl"></span>
+        </div>
+      }
+    </div>
+    <div class="table-card" style="padding:20px">
+      @for (i of [1,2,3,4,5]; track i) {
+        <div class="skel-row-line">
+          <span class="skel skel-cell-md"></span>
+          <span class="skel skel-cell-lg"></span>
+          <span class="skel skel-cell-xs"></span>
+          <span class="skel skel-cell-xs"></span>
+          <span class="skel skel-cell-sm"></span>
+        </div>
+      }
+    </div>
+  }
+
+  @if (!loading() && stats()) {
     <div class="stats-section">
       <div class="stat-row">
         <div class="stat-block">
@@ -93,3 +115,4 @@
   }
 
 </div>
+

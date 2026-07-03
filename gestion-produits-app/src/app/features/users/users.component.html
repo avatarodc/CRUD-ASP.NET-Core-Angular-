@@ -44,38 +44,51 @@
           </tr>
         </thead>
         <tbody>
-          @for (user of result()?.items; track user.id) {
-            <tr class="data-row">
-              <td class="td-user">
-                <div class="user-avatar">{{ user.firstName.charAt(0) }}{{ user.lastName.charAt(0) }}</div>
-                <span>{{ user.firstName }} {{ user.lastName }}</span>
-              </td>
-              <td class="td-muted">{{ user.email }}</td>
-              <td>
-                <span class="role-badge" [class.admin]="user.role === 'Admin'">{{ user.role }}</span>
-              </td>
-              <td>
-                <span class="status-badge" [class.inactive]="!user.isActive">
-                  {{ user.isActive ? 'Actif' : 'Inactif' }}
-                </span>
-              </td>
-              <td class="td-muted">{{ user.createdAt | date:'dd/MM/yyyy' }}</td>
-              <td class="td-actions">
-                <button class="action-btn edit" (click)="openEdit(user)">Modifier</button>
-                <button class="action-btn toggle" (click)="toggleActive(user)">
-                  {{ user.isActive ? 'Désactiver' : 'Activer' }}
-                </button>
-                <button class="action-btn delete" (click)="deleteUser(user)">Supprimer</button>
-              </td>
-            </tr>
-          } @empty {
-            <tr class="empty-row">
-              <td colspan="6">
-                <div class="empty-state">
-                  <p class="empty-title">Aucun utilisateur trouvé</p>
-                </div>
-              </td>
-            </tr>
+          @if (loading()) {
+            @for (i of [1,2,3,4,5]; track i) {
+              <tr class="skeleton-row">
+                <td><span class="skel skel-user"></span></td>
+                <td><span class="skel skel-lg"></span></td>
+                <td><span class="skel skel-xs"></span></td>
+                <td><span class="skel skel-xs"></span></td>
+                <td><span class="skel skel-sm"></span></td>
+                <td><span class="skel skel-actions"></span></td>
+              </tr>
+            }
+          } @else {
+            @for (user of result()?.items; track user.id) {
+              <tr class="data-row">
+                <td class="td-user">
+                  <div class="user-avatar">{{ user.firstName.charAt(0) }}{{ user.lastName.charAt(0) }}</div>
+                  <span>{{ user.firstName }} {{ user.lastName }}</span>
+                </td>
+                <td class="td-muted">{{ user.email }}</td>
+                <td>
+                  <span class="role-badge" [class.admin]="user.role === 'Admin'">{{ user.role }}</span>
+                </td>
+                <td>
+                  <span class="status-badge" [class.inactive]="!user.isActive">
+                    {{ user.isActive ? 'Actif' : 'Inactif' }}
+                  </span>
+                </td>
+                <td class="td-muted">{{ user.createdAt | date:'dd/MM/yyyy' }}</td>
+                <td class="td-actions">
+                  <button class="action-btn edit" (click)="openEdit(user)">Modifier</button>
+                  <button class="action-btn toggle" (click)="toggleActive(user)">
+                    {{ user.isActive ? 'Désactiver' : 'Activer' }}
+                  </button>
+                  <button class="action-btn delete" (click)="deleteUser(user)">Supprimer</button>
+                </td>
+              </tr>
+            } @empty {
+              <tr class="empty-row">
+                <td colspan="6">
+                  <div class="empty-state">
+                    <p class="empty-title">Aucun utilisateur trouvé</p>
+                  </div>
+                </td>
+              </tr>
+            }
           }
         </tbody>
       </table>

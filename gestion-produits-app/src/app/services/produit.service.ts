@@ -1,7 +1,7 @@
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable, throwError } from 'rxjs';
-import { catchError } from 'rxjs/operators';
+import { catchError, shareReplay, tap } from 'rxjs/operators';
 import { Produit, CreateProduitDto, UpdateProduitDto } from '../models/produit.model';
 import { environment } from '../../environments/environment';
 
@@ -11,50 +11,53 @@ import { environment } from '../../environments/environment';
 export class ProduitService {
   private apiUrl = `${environment.apiUrl}/api/produits`;
 
+  // Cache mémoire : partagé entre tous les composants, rejoue la dernière valeur
+  // sans refaire de requête HTTP tant que le cache n'est pas invalidé
+  private _cache$: Observable<Produit[]> | null = null;
+
   constructor(private http: HttpClient) {}
 
   getProduits(): Observable<Produit[]> {
-    return this.http.get<Produit[]>(this.apiUrl).pipe(
-      catchError(error => {
-        console.error('Erreur lors de la récupération des produits', error);
-        return throwError(() => error);
-      })
-    );
+    if (!this._cache$) {
+      this._cache$ = this.http.get<Produit[]>(this.apiUrl).pipe(
+        shareReplay(1),
+        catchError(error => {
+          this._cache$ = null; // vide le cache sur erreur pour forcer un nouvel essai
+          return throwError(() => error);
+        })
+      );
+    }
+    return this._cache$;
+  }
+
+  private invalidate(): void {
+    this._cache$ = null;
   }
 
   getProduit(id: number): Observable<Produit> {
     return this.http.get<Produit>(`${this.apiUrl}/${id}`).pipe(
-      catchError(error => {
-        console.error(`Erreur lors de la récupération du produit ${id}`, error);
-        return throwError(() => error);
-      })
+      catchError(error => throwError(() => error))
     );
   }
 
   createProduit(dto: CreateProduitDto): Observable<Produit> {
     return this.http.post<Produit>(this.apiUrl, dto).pipe(
-      catchError(error => {
-        console.error('Erreur lors de la création du produit', error);
-        return throwError(() => error);
-      })
+      tap(() => this.invalidate()),
+      catchError(error => throwError(() => error))
     );
   }
 
   updateProduit(id: number, dto: UpdateProduitDto): Observable<Produit> {
     return this.http.put<Produit>(`${this.apiUrl}/${id}`, dto).pipe(
-      catchError(error => {
-        console.error(`Erreur lors de la mise à jour du produit ${id}`, error);
-        return throwError(() => error);
-      })
+      tap(() => this.invalidate()),
+      catchError(error => throwError(() => error))
     );
   }
 
   deleteProduit(id: number): Observable<void> {
     return this.http.delete<void>(`${this.apiUrl}/${id}`).pipe(
-      catchError(error => {
-        console.error(`Erreur lors de la suppression du produit ${id}`, error);
-        return throwError(() => error);
-      })
+      tap(() => this.invalidate()),
+      catchError(error => throwError(() => error))
     );
   }
 }
