@@ -20,9 +20,19 @@ public static class ServiceExtensions
         services.AddDbContext<AppDbContext>(options =>
             options.UseNpgsql(configuration.GetConnectionString("DefaultConnection")));
 
+        // Redis : cache distribué accessible via IDistributedCache
+        var redisConn = configuration.GetConnectionString("Redis") ?? "localhost:6379";
+        services.AddStackExchangeRedisCache(options =>
+        {
+            // connectTimeout=500ms : si Redis absent, on échoue vite sans bloquer la requête
+            options.Configuration = $"{redisConn},connectTimeout=500,syncTimeout=500,abortConnect=false";
+            options.InstanceName  = "gestionproduits:";
+        });
+
         services.AddScoped<IProduitRepository, ProduitRepository>();
         services.AddScoped<IProduitService, ProduitService>();
         services.AddScoped<ITokenService, TokenService>();
+        services.AddSingleton<ICacheService, CacheService>();
 
         services.AddAutoMapper(typeof(MappingProfile));
         services.AddValidatorsFromAssemblyContaining<CreateProduitDtoValidator>();
