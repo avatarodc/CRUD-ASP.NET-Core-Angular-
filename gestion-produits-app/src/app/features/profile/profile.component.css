@@ -1,4 +1,4 @@
-.page { padding: 36px 40px; max-width: 860px; animation: fadeUp 0.35s ease both; }
+.page { padding: 36px 40px; width: 100%; box-sizing: border-box; animation: fadeUp 0.35s ease both; }
 @keyframes fadeUp { from { opacity:0;transform:translateY(12px); } to { opacity:1;transform:translateY(0); } }
 
 .page-eyebrow { font-size:11px;font-weight:600;letter-spacing:1.6px;text-transform:uppercase;color:var(--accent);margin-bottom:4px; }
@@ -15,7 +15,7 @@
 .card-header { display:flex;align-items:center;gap:14px; }
 .card-avatar {
   width:48px;height:48px;border-radius:var(--r-sm);
-  background:var(--accent-soft);border:1px solid rgba(240,165,0,0.3);
+  background:var(--accent-soft);border:1px solid rgba(99,122,223,0.18);
   color:var(--accent);font-family:'Syne',sans-serif;font-weight:700;font-size:16px;
   display:flex;align-items:center;justify-content:center;flex-shrink:0;
 }
@@ -25,7 +25,7 @@
 
 .alert { padding:11px 14px;border-radius:var(--r-sm);font-size:13.5px; }
 .alert-success { background:var(--success-soft);border:1px solid rgba(61,214,140,0.25);color:var(--success); }
-.alert-error   { background:var(--danger-soft);border:1px solid rgba(255,75,75,0.25);color:#FF8080; }
+.alert-error   { background:var(--danger-soft);border:1px solid rgba(224,86,86,0.2);color:var(--danger); }
 
 .form-row { display:grid;grid-template-columns:1fr 1fr;gap:14px; }
 .field { display:flex;flex-direction:column;gap:7px; }
@@ -46,15 +46,14 @@
 .form-actions { display:flex;justify-content:flex-end;padding-top:8px; }
 .btn-primary {
   display:inline-flex;align-items:center;gap:8px;
-  padding:10px 22px;background:var(--accent);color:var(--bg-deep);
+  padding:10px 22px;background:var(--accent);color:#fff;
   font-size:14px;font-weight:700;border-radius:var(--r-sm);
-  transition:opacity 0.2s,transform 0.15s;box-shadow:0 4px 16px var(--accent-glow);
-}
+  transition:opacity 0.2s,transform 0.15s;}
 .btn-primary:hover:not(:disabled) { opacity:0.9;transform:translateY(-1px); }
 .btn-primary:disabled { opacity:0.45;cursor:not-allowed; }
 
 .spinner {
   width:13px;height:13px;border:2px solid rgba(0,0,0,0.2);
-  border-top-color:var(--bg-deep);border-radius:50%;animation:spin 0.6s linear infinite;
+  border-top-color:#fff;border-radius:50%;animation:spin 0.6s linear infinite;
 }
 @keyframes spin { to { transform:rotate(360deg); } }

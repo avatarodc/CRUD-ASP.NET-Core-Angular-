@@ -1,5 +1,28 @@
-.page { padding:36px 40px;max-width:1000px;animation:fadeUp 0.35s ease both; }
+.page { padding:36px 40px;width:100%;box-sizing:border-box;animation:fadeUp 0.35s ease both; }
 @keyframes fadeUp { from{opacity:0;transform:translateY(12px);}to{opacity:1;transform:translateY(0);} }
+
+/* ── Skeleton ── */
+.skel {
+  display:block; height:11px; border-radius:4px;
+  background:linear-gradient(90deg,var(--bg-elevated) 25%,var(--bg-hover) 50%,var(--bg-elevated) 75%);
+  background-size:200% 100%; animation:shimmer 1.4s ease-in-out infinite;
+}
+@keyframes shimmer { 0%{background-position:200% 0} 100%{background-position:-200% 0} }
+
+.skel-stats { display:flex; gap:12px; margin-bottom:20px; }
+.skel-stat-block {
+  flex:1; background:var(--bg-surface); border:1px solid var(--border);
+  border-radius:var(--r-lg); padding:20px; display:flex; flex-direction:column; gap:10px;
+}
+.skel-num { height:28px; width:60px; }
+.skel-lbl { height:10px; width:50px; }
+
+.skel-row-line { display:flex; gap:16px; align-items:center; padding:12px 0; border-bottom:1px solid var(--border); }
+.skel-row-line:last-child { border-bottom:none; }
+.skel-cell-xs  { width:44px; flex-shrink:0; }
+.skel-cell-sm  { width:72px; flex-shrink:0; }
+.skel-cell-md  { width:110px; flex-shrink:0; }
+.skel-cell-lg  { flex:1; }
 
 .page-header { display:flex;align-items:flex-end;justify-content:space-between;margin-bottom:28px; }
 .page-eyebrow { font-size:11px;font-weight:600;letter-spacing:1.6px;text-transform:uppercase;color:var(--accent);margin-bottom:4px; }
@@ -55,6 +78,6 @@
 .td-user { display:flex;align-items:center;gap:10px;color:var(--text-bright);font-weight:500; }
 .user-av { width:28px;height:28px;border-radius:6px;background:var(--accent-soft);color:var(--accent);font-size:10px;font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0; }
 .badge { padding:3px 10px;border-radius:99px;font-size:11px;font-weight:600;background:var(--bg-elevated);color:var(--text-muted);border:1px solid var(--border-md); }
-.badge.admin { background:var(--accent-soft);color:var(--accent);border-color:rgba(240,165,0,0.25); }
+.badge.admin { background:var(--accent-soft);color:var(--accent);border-color:rgba(99,122,223,0.14); }
 .badge-status { padding:3px 10px;border-radius:99px;font-size:11px;font-weight:600;background:var(--success-soft);color:var(--success);border:1px solid rgba(61,214,140,0.2); }
-.badge-status.off { background:var(--danger-soft);color:var(--danger);border-color:rgba(255,75,75,0.2); }
+.badge-status.off { background:var(--danger-soft);color:var(--danger);border-color:rgba(224,86,86,0.15); }
