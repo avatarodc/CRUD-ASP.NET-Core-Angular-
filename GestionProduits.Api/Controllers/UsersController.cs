@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Security.Claims;
 using GestionProduits.Api.Data;
 using GestionProduits.Api.Models.DTOs;
@@ -14,16 +15,25 @@ namespace GestionProduits.Api.Controllers;
 [Route("api/users")]
 public class UsersController : ControllerBase
 {
-    private readonly AppDbContext _db;
-    private readonly ITokenService _tokens;
+    private readonly AppDbContext    _db;
+    private readonly ITokenService   _tokens;
+    private readonly ICacheService   _cache;
 
-    public UsersController(AppDbContext db, ITokenService tokens)
+    private const string StatsCacheKey = "users:stats";
+
+    // Registre statique des clés de liste en cache (survit à la durée de vie du contrôleur)
+    // Permet d'invalider toutes les pages paginées sans avoir besoin d'un SCAN Redis
+    private static readonly ConcurrentDictionary<string, byte> _listKeys = new();
+
+    public UsersController(AppDbContext db, ITokenService tokens, ICacheService cache)
     {
-        _db = db;
+        _db    = db;
         _tokens = tokens;
+        _cache  = cache;
     }
 
-    // ── Profil personnel ──────────────────────────────────────────────────
+    // ── Profil personnel ─────────────────────────────────────────────────
+    // Pas de cache : requête ultra-rapide par clé primaire, données personnelles
 
     [HttpGet("me")]
     public async Task<ActionResult<UserDto>> GetMe()
@@ -64,14 +74,20 @@ public class UsersController : ControllerBase
 
     // ── Admin : CRUD utilisateurs ─────────────────────────────────────────
 
+    // Clé composite : chaque combinaison de filtres a sa propre entrée Redis
     [HttpGet]
     [Authorize(Roles = "Admin")]
     public async Task<ActionResult<PagedResultDto<UserDto>>> GetAll(
-        [FromQuery] int page = 1,
-        [FromQuery] int pageSize = 10,
-        [FromQuery] string search = "",
-        [FromQuery] string role = "")
+        [FromQuery] int    page     = 1,
+        [FromQuery] int    pageSize = 10,
+        [FromQuery] string search   = "",
+        [FromQuery] string role     = "")
     {
+        var cacheKey = $"users:list:p{page}:s{pageSize}:q{search}:r{role}";
+
+        var cached = await _cache.GetAsync<PagedResultDto<UserDto>>(cacheKey);
+        if (cached is not null) return Ok(cached);
+
         var query = _db.Users.AsQueryable();
 
         if (!string.IsNullOrWhiteSpace(search))
@@ -91,7 +107,13 @@ public class UsersController : ControllerBase
             .ToListAsync();
 
         int totalPages = (int)Math.Ceiling((double)total / pageSize);
-        return Ok(new PagedResultDto<UserDto>(users.Select(ToDto), total, page, pageSize, totalPages));
+        var result = new PagedResultDto<UserDto>(users.Select(ToDto), total, page, pageSize, totalPages);
+
+        // Enregistrer la clé pour pouvoir l'invalider plus tard
+        _listKeys[cacheKey] = 0;
+        await _cache.SetAsync(cacheKey, result, TimeSpan.FromMinutes(3));
+
+        return Ok(result);
     }
 
     [HttpPost]
@@ -113,6 +135,7 @@ public class UsersController : ControllerBase
         _db.Users.Add(user);
         await _db.SaveChangesAsync();
 
+        await InvalidateUserCacheAsync();
         return CreatedAtAction(nameof(GetAll), new { id = user.Id }, ToDto(user));
     }
 
@@ -129,6 +152,7 @@ public class UsersController : ControllerBase
         user.UpdatedAt = DateTime.UtcNow;
         await _db.SaveChangesAsync();
 
+        await InvalidateUserCacheAsync();
         return Ok(ToDto(user));
     }
 
@@ -143,6 +167,7 @@ public class UsersController : ControllerBase
         user.UpdatedAt = DateTime.UtcNow;
         await _db.SaveChangesAsync();
 
+        await InvalidateUserCacheAsync();
         return Ok(ToDto(user));
     }
 
@@ -160,6 +185,7 @@ public class UsersController : ControllerBase
         _db.Users.Remove(user);
         await _db.SaveChangesAsync();
 
+        await InvalidateUserCacheAsync();
         return NoContent();
     }
 
@@ -167,6 +193,9 @@ public class UsersController : ControllerBase
     [Authorize(Roles = "Admin")]
     public async Task<ActionResult<DashboardStatsDto>> GetStats()
     {
+        var cached = await _cache.GetAsync<DashboardStatsDto>(StatsCacheKey);
+        if (cached is not null) return Ok(cached);
+
         var today = DateTime.UtcNow.Date;
         var stats = new DashboardStatsDto(
             Total:    await _db.Users.CountAsync(),
@@ -175,10 +204,24 @@ public class UsersController : ControllerBase
             Admins:   await _db.Users.CountAsync(u => u.Role == "Admin"),
             NewToday: await _db.Users.CountAsync(u => u.CreatedAt >= today)
         );
+
+        await _cache.SetAsync(StatsCacheKey, stats, TimeSpan.FromMinutes(5));
         return Ok(stats);
     }
 
     // ── Helpers ───────────────────────────────────────────────────────────
+
+    // Invalide stats + toutes les pages de liste connues en parallèle
+    private async Task InvalidateUserCacheAsync()
+    {
+        var keys = _listKeys.Keys.ToList();
+        _listKeys.Clear();
+
+        await Task.WhenAll(
+            _cache.RemoveAsync(StatsCacheKey),
+            Task.WhenAll(keys.Select(k => _cache.RemoveAsync(k)))
+        );
+    }
 
     private async Task<User?> GetCurrentUser()
     {
