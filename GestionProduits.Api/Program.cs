@@ -4,10 +4,25 @@ using GestionProduits.Api.Middleware;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.OpenApi;
 using Serilog;
+using Serilog.Sinks.Elasticsearch;
+
+var elasticUri = Environment.GetEnvironmentVariable("ConnectionStrings__Elasticsearch")
+              ?? "http://localhost:9200";
 
 Log.Logger = new LoggerConfiguration()
+    .MinimumLevel.Information()
     .WriteTo.Console()
     .WriteTo.File("logs/app-.txt", rollingInterval: RollingInterval.Day)
+    .WriteTo.Elasticsearch(new ElasticsearchSinkOptions(new Uri(elasticUri))
+    {
+        // Un index par jour : gestionproduits-logs-2026.07.04
+        IndexFormat             = "gestionproduits-logs-{0:yyyy.MM.dd}",
+        AutoRegisterTemplate    = true,
+        NumberOfShards          = 1,
+        NumberOfReplicas        = 0,
+        FailureCallback         = (e, ex) => Console.WriteLine($"[Serilog-ES] Échec envoi log : {ex?.Message}"),
+        EmitEventFailure        = EmitEventFailureHandling.WriteToSelfLog
+    })
     .CreateLogger();
 
 var builder = WebApplication.CreateBuilder(args);

@@ -28,6 +28,36 @@ services:
       timeout: 5s
       retries: 5
 
+  # ── ELK Stack ──────────────────────────────────────────────────────────
+  elasticsearch:
+    image: elasticsearch:8.13.4
+    container_name: gestionproduits-elasticsearch
+    environment:
+      - discovery.type=single-node        # mode mono-nœud (développement)
+      - xpack.security.enabled=false      # pas d'auth en dev (simplifie la config)
+      - ES_JAVA_OPTS=-Xms512m -Xmx512m   # limite RAM à 512 Mo
+    ports:
+      - "9200:9200"
+    volumes:
+      - esdata:/usr/share/elasticsearch/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -s http://localhost:9200/_cluster/health | grep -q '\"status\":\"green\"\\|\"status\":\"yellow\"'"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+
+  kibana:
+    image: kibana:8.13.4
+    container_name: gestionproduits-kibana
+    environment:
+      - ELASTICSEARCH_HOSTS=http://elasticsearch:9200
+    ports:
+      - "5601:5601"   # Interface Kibana accessible sur http://localhost:5601
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+
+  # ── Application ────────────────────────────────────────────────────────
   api:
     build:
       context: ./GestionProduits.Api
@@ -37,6 +67,7 @@ services:
       - ASPNETCORE_ENVIRONMENT=Production
       - ConnectionStrings__DefaultConnection=Host=postgres;Database=gestionproduits;Username=postgres;Password=postgres
       - ConnectionStrings__Redis=redis:6379
+      - ConnectionStrings__Elasticsearch=http://elasticsearch:9200
       - Jwt__Key=GestionProduits_SuperSecretKey_2026_JWT_Auth_ISI!
       - Jwt__Issuer=GestionProduitsApi
       - Jwt__Audience=GestionProduitsApp
@@ -46,6 +77,8 @@ services:
       postgres:
         condition: service_healthy
       redis:
+        condition: service_healthy
+      elasticsearch:
         condition: service_healthy
 
   web:
@@ -60,3 +93,4 @@ services:
 
 volumes:
   pgdata:
+  esdata:
