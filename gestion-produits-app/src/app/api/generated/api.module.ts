@@ -6,6 +6,7 @@ import { NgModule, ModuleWithProviders, SkipSelf, Optional } from '@angular/core
 import { HttpClient } from '@angular/common/http';
 import { ApiConfiguration, ApiConfigurationParams } from './api-configuration';
 
+import { AuthService } from './services/auth.service';
 import { ProduitsService } from './services/produits.service';
 
 /**
@@ -16,6 +17,7 @@ import { ProduitsService } from './services/produits.service';
   exports: [],
   declarations: [],
   providers: [
+    AuthService,
     ProduitsService,
     ApiConfiguration
   ],
