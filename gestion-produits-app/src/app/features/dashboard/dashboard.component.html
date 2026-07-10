@@ -12,7 +12,7 @@
       {{ auth.currentUser()?.firstName?.charAt(0) }}{{ auth.currentUser()?.lastName?.charAt(0) }}
     </div>
     <div class="welcome-text">
-      <h2 class="welcome-name">Bonjour, {{ auth.currentUser()?.firstName }} 👋</h2>
+      <h2 class="welcome-name">Bonjour, {{ auth.currentUser()?.firstName }} </h2>
       <p class="welcome-sub">{{ auth.currentUser()?.role }} · {{ auth.currentUser()?.email }}</p>
     </div>
     <div class="welcome-badge">{{ auth.currentUser()?.role }}</div>
