@@ -5,11 +5,10 @@ import { UserService } from '../../core/services/user.service';
 import { User, PagedResult } from '../../shared/models/user.model';
 
 @Component({
-  selector: 'app-users',
-  standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, FormsModule],
-  templateUrl: './users.component.html',
-  styleUrl: './users.component.css'
+    selector: 'app-users',
+    imports: [CommonModule, ReactiveFormsModule, FormsModule],
+    templateUrl: './users.component.html',
+    styleUrl: './users.component.css'
 })
 export class UsersComponent implements OnInit {
   result    = signal<PagedResult<User> | null>(null);

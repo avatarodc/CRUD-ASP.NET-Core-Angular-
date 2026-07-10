@@ -4,9 +4,10 @@ import { Produit } from '../../models/produit.model';
 import { ProduitService } from '../../services/produit.service';
 
 @Component({
-  selector: 'app-produit-list',
-  templateUrl: './produit-list.component.html',
-  styleUrls: ['./produit-list.component.css']
+    selector: 'app-produit-list',
+    templateUrl: './produit-list.component.html',
+    styleUrls: ['./produit-list.component.css'],
+    standalone: false
 })
 export class ProduitListComponent implements OnInit {
   produits: Produit[] = [];

@@ -4,11 +4,10 @@ import { UserService } from '../../core/services/user.service';
 import { DashboardStats, User } from '../../shared/models/user.model';
 
 @Component({
-  selector: 'app-admin',
-  standalone: true,
-  imports: [CommonModule],
-  templateUrl: './admin.component.html',
-  styleUrl: './admin.component.css'
+    selector: 'app-admin',
+    imports: [CommonModule],
+    templateUrl: './admin.component.html',
+    styleUrl: './admin.component.css'
 })
 export class AdminComponent implements OnInit {
   stats   = signal<DashboardStats | null>(null);

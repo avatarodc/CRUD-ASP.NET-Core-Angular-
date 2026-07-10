@@ -4,9 +4,10 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { ProduitService } from '../../services/produit.service';
 
 @Component({
-  selector: 'app-produit-form',
-  templateUrl: './produit-form.component.html',
-  styleUrls: ['./produit-form.component.css']
+    selector: 'app-produit-form',
+    templateUrl: './produit-form.component.html',
+    styleUrls: ['./produit-form.component.css'],
+    standalone: false
 })
 export class ProduitFormComponent implements OnInit {
   form!: FormGroup;

@@ -5,11 +5,10 @@ import { UserService } from '../../core/services/user.service';
 import { DashboardStats } from '../../shared/models/user.model';
 
 @Component({
-  selector: 'app-dashboard',
-  standalone: true,
-  imports: [RouterLink],
-  templateUrl: './dashboard.component.html',
-  styleUrl: './dashboard.component.css'
+    selector: 'app-dashboard',
+    imports: [RouterLink],
+    templateUrl: './dashboard.component.html',
+    styleUrl: './dashboard.component.css'
 })
 export class DashboardComponent implements OnInit {
   stats  = signal<DashboardStats | null>(null);
