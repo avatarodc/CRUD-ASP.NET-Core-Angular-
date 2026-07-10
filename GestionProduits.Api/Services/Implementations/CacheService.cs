@@ -4,8 +4,6 @@ using Microsoft.Extensions.Caching.Distributed;
 
 namespace GestionProduits.Api.Services.Implementations;
 
-// Redis est accessible via IDistributedCache : .NET fournit cette abstraction,
-// StackExchangeRedis en est l'implémentation concrète.
 public class CacheService : ICacheService
 {
     private readonly IDistributedCache _cache;
