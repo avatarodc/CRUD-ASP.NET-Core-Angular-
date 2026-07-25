@@ -28,6 +28,18 @@ services:
       timeout: 5s
       retries: 5
 
+  pgadmin:
+    image: dpage/pgadmin4:latest
+    container_name: gestionproduits-pgadmin
+    environment:
+      - PGADMIN_DEFAULT_EMAIL=admin@admin.com
+      - PGADMIN_DEFAULT_PASSWORD=admin
+    ports:
+      - "5050:80"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
   # ── ELK Stack ──────────────────────────────────────────────────────────
   elasticsearch:
     image: elasticsearch:8.13.4
@@ -58,6 +70,18 @@ services:
         condition: service_healthy
 
   # ── Application ────────────────────────────────────────────────────────
+  gateway:
+    build:
+      context: ./GestionProduits.Gateway
+      dockerfile: Dockerfile
+    container_name: gestionproduits-gateway
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Production
+    ports:
+      - "5001:8080"
+    depends_on:
+      - api
+
   api:
     build:
       context: ./GestionProduits.Api
