@@ -36,13 +36,13 @@ public class KeycloakService : IKeycloakService
         using var client = _factory.CreateClient("keycloak");
         var res = await client.PostAsync(
             $"{_baseUrl}/realms/{_realm}/protocol/openid-connect/token",
-            new FormUrlEncodedContent(new[]
+            new FormUrlEncodedContent(new Dictionary<string, string>
             {
-                ("grant_type", "password"),
-                ("client_id",  _clientId),
-                ("username",   email),
-                ("password",   password),
-                ("scope",      "openid profile email")
+                ["grant_type"] = "password",
+                ["client_id"]  = _clientId,
+                ["username"]   = email,
+                ["password"]   = password,
+                ["scope"]      = "openid profile email"
             }));
 
         if (!res.IsSuccessStatusCode)
@@ -106,11 +106,11 @@ public class KeycloakService : IKeycloakService
         using var client = _factory.CreateClient("keycloak");
         var res = await client.PostAsync(
             $"{_baseUrl}/realms/{_realm}/protocol/openid-connect/token",
-            new FormUrlEncodedContent(new[]
+            new FormUrlEncodedContent(new Dictionary<string, string>
             {
-                ("grant_type",    "refresh_token"),
-                ("client_id",     _clientId),
-                ("refresh_token", refreshToken)
+                ["grant_type"]    = "refresh_token",
+                ["client_id"]     = _clientId,
+                ["refresh_token"] = refreshToken
             }));
 
         if (!res.IsSuccessStatusCode)
@@ -130,10 +130,10 @@ public class KeycloakService : IKeycloakService
             using var client = _factory.CreateClient("keycloak");
             await client.PostAsync(
                 $"{_baseUrl}/realms/{_realm}/protocol/openid-connect/logout",
-                new FormUrlEncodedContent(new[]
+                new FormUrlEncodedContent(new Dictionary<string, string>
                 {
-                    ("client_id",     _clientId),
-                    ("refresh_token", refreshToken)
+                    ["client_id"]     = _clientId,
+                    ["refresh_token"] = refreshToken
                 }));
         }
         catch (Exception ex)
@@ -149,12 +149,12 @@ public class KeycloakService : IKeycloakService
         using var client = _factory.CreateClient("keycloak");
         var res = await client.PostAsync(
             $"{_baseUrl}/realms/master/protocol/openid-connect/token",
-            new FormUrlEncodedContent(new[]
+            new FormUrlEncodedContent(new Dictionary<string, string>
             {
-                ("grant_type", "password"),
-                ("client_id",  "admin-cli"),
-                ("username",   _adminUser),
-                ("password",   _adminPass)
+                ["grant_type"] = "password",
+                ["client_id"]  = "admin-cli",
+                ["username"]   = _adminUser,
+                ["password"]   = _adminPass
             }));
 
         if (!res.IsSuccessStatusCode) return null;

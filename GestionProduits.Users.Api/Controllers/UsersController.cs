@@ -236,12 +236,12 @@ public class UsersController : ControllerBase
             using var client = _http.CreateClient("keycloak");
             var res = await client.PostAsync(
                 $"{_keycloakBaseUrl}/realms/master/protocol/openid-connect/token",
-                new FormUrlEncodedContent(new[]
+                new FormUrlEncodedContent(new Dictionary<string, string>
                 {
-                    ("grant_type", "password"),
-                    ("client_id",  "admin-cli"),
-                    ("username",   _keycloakAdminUser),
-                    ("password",   _keycloakAdminPass)
+                    ["grant_type"] = "password",
+                    ["client_id"]  = "admin-cli",
+                    ["username"]   = _keycloakAdminUser,
+                    ["password"]   = _keycloakAdminPass
                 }));
             if (!res.IsSuccessStatusCode) return null;
             var token = await res.Content.ReadFromJsonAsync<KeycloakTokenResponse>();
