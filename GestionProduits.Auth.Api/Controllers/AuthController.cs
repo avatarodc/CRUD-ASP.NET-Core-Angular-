@@ -1,10 +1,8 @@
 using System.Net.Http.Json;
-using GestionProduits.Auth.Api.Data;
 using GestionProduits.Auth.Api.Models.DTOs;
-using GestionProduits.Auth.Api.Models.Entities;
+using GestionProduits.Auth.Api.Services.Implementations;
 using GestionProduits.Auth.Api.Services.Interfaces;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
 
 namespace GestionProduits.Auth.Api.Controllers;
 
@@ -12,113 +10,92 @@ namespace GestionProduits.Auth.Api.Controllers;
 [Route("api/auth")]
 public class AuthController : ControllerBase
 {
-    private readonly AuthDbContext      _db;
-    private readonly ITokenService      _tokens;
-    private readonly IHttpClientFactory _http;
+    private readonly IKeycloakService        _keycloak;
+    private readonly IHttpClientFactory      _http;
     private readonly ILogger<AuthController> _logger;
 
-    public AuthController(AuthDbContext db, ITokenService tokens, IHttpClientFactory http, ILogger<AuthController> logger)
+    public AuthController(IKeycloakService keycloak, IHttpClientFactory http, ILogger<AuthController> logger)
     {
-        _db     = db;
-        _tokens = tokens;
-        _http   = http;
-        _logger = logger;
+        _keycloak = keycloak;
+        _http     = http;
+        _logger   = logger;
     }
 
     [HttpPost("register")]
     public async Task<ActionResult<AuthResponseDto>> Register(RegisterDto dto)
     {
-        if (await _db.Users.AnyAsync(u => u.Email == dto.Email.ToLower()))
-            return Conflict(new { message = "Email déjà utilisé" });
+        var userId    = Guid.NewGuid();
+        var firstName = dto.FirstName.Trim();
+        var lastName  = dto.LastName.Trim();
+        var email     = dto.Email.ToLower().Trim();
+        var createdAt = DateTime.UtcNow;
 
-        var user = new User
-        {
-            FirstName          = dto.FirstName.Trim(),
-            LastName           = dto.LastName.Trim(),
-            Email              = dto.Email.ToLower().Trim(),
-            PasswordHash       = BCrypt.Net.BCrypt.HashPassword(dto.Password),
-            RefreshToken       = _tokens.GenerateRefreshToken(),
-            RefreshTokenExpiry = DateTime.UtcNow.AddDays(7)
-        };
+        var (success, error) = await _keycloak.RegisterAsync(userId, firstName, lastName, email, dto.Password);
+        if (!success)
+            return Conflict(new { message = error ?? "Erreur lors de l'inscription" });
 
-        _db.Users.Add(user);
-        await _db.SaveChangesAsync();
+        await SyncProfileWithUsersApi(userId, firstName, lastName, email, "User", createdAt);
 
-        // Appel inter-services (exception documentée ADR-0001)
-        await SyncProfileWithUsersApi(user);
+        var token = await _keycloak.LoginAsync(email, dto.Password);
+        if (token is null)
+            return Ok(new AuthResponseDto("", "", new UserDto(userId, firstName, lastName, email, "User", true, createdAt)));
 
-        return Ok(BuildResponse(user));
+        var claims = KeycloakService.DecodePayload(token.AccessToken);
+        return Ok(new AuthResponseDto(
+            token.AccessToken,
+            token.RefreshToken,
+            new UserDto(userId, firstName, lastName, email, claims.Role, true, createdAt)));
     }
 
     [HttpPost("login")]
     public async Task<ActionResult<AuthResponseDto>> Login(LoginDto dto)
     {
-        var user = await _db.Users.FirstOrDefaultAsync(u => u.Email == dto.Email.ToLower());
-
-        if (user is null || !BCrypt.Net.BCrypt.Verify(dto.Password, user.PasswordHash))
+        var token = await _keycloak.LoginAsync(dto.Email.ToLower(), dto.Password);
+        if (token is null)
             return Unauthorized(new { message = "Email ou mot de passe incorrect" });
 
-        if (!user.IsActive)
-            return Forbid();
-
-        user.RefreshToken       = _tokens.GenerateRefreshToken();
-        user.RefreshTokenExpiry = DateTime.UtcNow.AddDays(7);
-        await _db.SaveChangesAsync();
-
-        return Ok(BuildResponse(user));
+        var claims = KeycloakService.DecodePayload(token.AccessToken);
+        return Ok(new AuthResponseDto(
+            token.AccessToken,
+            token.RefreshToken,
+            new UserDto(claims.Id, claims.FirstName, claims.LastName, claims.Email, claims.Role, true, DateTime.UtcNow)));
     }
 
     [HttpPost("refresh")]
     public async Task<ActionResult<AuthResponseDto>> Refresh(RefreshTokenDto dto)
     {
-        var user = await _db.Users.FirstOrDefaultAsync(u =>
-            u.RefreshToken == dto.RefreshToken &&
-            u.RefreshTokenExpiry > DateTime.UtcNow);
-
-        if (user is null)
+        var token = await _keycloak.RefreshAsync(dto.RefreshToken);
+        if (token is null)
             return Unauthorized(new { message = "Refresh token invalide ou expiré" });
 
-        user.RefreshToken       = _tokens.GenerateRefreshToken();
-        user.RefreshTokenExpiry = DateTime.UtcNow.AddDays(7);
-        await _db.SaveChangesAsync();
-
-        return Ok(BuildResponse(user));
+        var claims = KeycloakService.DecodePayload(token.AccessToken);
+        return Ok(new AuthResponseDto(
+            token.AccessToken,
+            token.RefreshToken,
+            new UserDto(claims.Id, claims.FirstName, claims.LastName, claims.Email, claims.Role, true, DateTime.UtcNow)));
     }
 
     [HttpPost("logout")]
     public async Task<IActionResult> Logout(LogoutDto dto)
     {
-        var user = await _db.Users.FirstOrDefaultAsync(u => u.RefreshToken == dto.RefreshToken);
-        if (user is not null)
-        {
-            user.RefreshToken       = null;
-            user.RefreshTokenExpiry = null;
-            await _db.SaveChangesAsync();
-        }
+        await _keycloak.LogoutAsync(dto.RefreshToken);
         return NoContent();
     }
 
-    private async Task SyncProfileWithUsersApi(User user)
+    private async Task SyncProfileWithUsersApi(Guid id, string firstName, string lastName,
+        string email, string role, DateTime createdAt)
     {
         try
         {
-            var client = _http.CreateClient("users-api");
-            var payload = new
-            {
-                user.Id, user.FirstName, user.LastName,
-                user.Email, user.Role, user.IsActive, user.CreatedAt
-            };
-            var response = await client.PostAsJsonAsync("/internal/profiles", payload);
-            _logger.LogInformation("Sync profil Users.Api → {Status}", response.StatusCode);
+            var client  = _http.CreateClient("users-api");
+            var payload = new { Id = id, FirstName = firstName, LastName = lastName,
+                                Email = email, Role = role, IsActive = true, CreatedAt = createdAt };
+            var res = await client.PostAsJsonAsync("/internal/profiles", payload);
+            _logger.LogInformation("Sync profil Users.Api → {Status}", res.StatusCode);
         }
         catch (Exception ex)
         {
-            _logger.LogWarning(ex, "Sync profil Users.Api indisponible pour user {Id} — inscription maintenue", user.Id);
+            _logger.LogWarning(ex, "Sync profil Users.Api indisponible pour user {Id} — inscription maintenue", id);
         }
     }
-
-    private AuthResponseDto BuildResponse(User user) => new(
-        AccessToken:  _tokens.GenerateAccessToken(user),
-        RefreshToken: user.RefreshToken!,
-        User: new UserDto(user.Id, user.FirstName, user.LastName, user.Email, user.Role, user.IsActive, user.CreatedAt));
 }

@@ -1,4 +1,3 @@
-using System.Text;
 using FluentValidation;
 using GestionProduits.Produits.Api.Data;
 using GestionProduits.Produits.Api.Mappings;
@@ -11,6 +10,7 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Minio;
+
 
 namespace GestionProduits.Produits.Api.Extensions;
 
@@ -54,8 +54,6 @@ public static class ServiceExtensions
 
     public static IServiceCollection AddJwtAuthentication(this IServiceCollection services, IConfiguration configuration)
     {
-        var key = Encoding.UTF8.GetBytes(configuration["Jwt:Key"]!);
-
         services.AddAuthentication(options =>
         {
             options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
@@ -63,16 +61,13 @@ public static class ServiceExtensions
         })
         .AddJwtBearer(options =>
         {
+            options.Authority            = configuration["Keycloak:Authority"]!;
+            options.RequireHttpsMetadata = false;
             options.TokenValidationParameters = new TokenValidationParameters
             {
-                ValidateIssuerSigningKey = true,
-                IssuerSigningKey        = new SymmetricSecurityKey(key),
-                ValidateIssuer          = true,
-                ValidIssuer             = configuration["Jwt:Issuer"],
-                ValidateAudience        = true,
-                ValidAudience           = configuration["Jwt:Audience"],
-                ValidateLifetime        = true,
-                ClockSkew               = TimeSpan.Zero
+                ValidateAudience = false,
+                ValidateLifetime = true,
+                ClockSkew        = TimeSpan.Zero
             };
         });
 

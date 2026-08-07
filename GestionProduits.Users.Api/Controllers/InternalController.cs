@@ -1,4 +1,6 @@
+using GestionProduits.Users.Api.Data;
 using GestionProduits.Users.Api.Models.DTOs;
+using GestionProduits.Users.Api.Models.Entities;
 using Microsoft.AspNetCore.Mvc;
 
 namespace GestionProduits.Users.Api.Controllers;
@@ -7,18 +9,40 @@ namespace GestionProduits.Users.Api.Controllers;
 [Route("internal")]
 public class InternalController : ControllerBase
 {
+    private readonly UsersDbContext              _db;
     private readonly ILogger<InternalController> _logger;
 
-    public InternalController(ILogger<InternalController> logger) => _logger = logger;
+    public InternalController(UsersDbContext db, ILogger<InternalController> logger)
+    {
+        _db     = db;
+        _logger = logger;
+    }
 
     [HttpPost("profiles")]
-    public IActionResult SyncProfile([FromBody] ProfileSyncDto dto)
+    public async Task<IActionResult> SyncProfile([FromBody] ProfileSyncDto dto)
     {
-        // Appel depuis Auth.Api lors d'un register (ADR-0001)
-        // La table users est partagée — l'enregistrement existe déjà.
-        // Ce point d'entrée documente le flux inter-services et peut évoluer
-        // (envoi d'email, initialisation de préférences, etc.)
-        _logger.LogInformation("Profil synchronisé depuis Auth.Api pour user {Id}", dto.Id);
+        // Appelé par Auth.Api lors d'un register Keycloak (ADR-0001 / ADR-0003)
+        var existing = await _db.Users.FindAsync(dto.Id);
+        if (existing is not null)
+        {
+            _logger.LogInformation("Profil déjà présent dans public.users pour user {Id}", dto.Id);
+            return Ok();
+        }
+
+        _db.Users.Add(new User
+        {
+            Id           = dto.Id,
+            FirstName    = dto.FirstName,
+            LastName     = dto.LastName,
+            Email        = dto.Email,
+            PasswordHash = "keycloak-managed",
+            Role         = dto.Role,
+            IsActive     = dto.IsActive,
+            CreatedAt    = dto.CreatedAt
+        });
+
+        await _db.SaveChangesAsync();
+        _logger.LogInformation("Profil créé dans public.users pour user {Id}", dto.Id);
         return Ok();
     }
 }

@@ -1,5 +1,7 @@
 using System.Collections.Concurrent;
+using System.Net.Http.Json;
 using System.Security.Claims;
+using System.Text.Json.Serialization;
 using GestionProduits.Users.Api.Data;
 using GestionProduits.Users.Api.Models.DTOs;
 using GestionProduits.Users.Api.Models.Entities;
@@ -15,18 +17,29 @@ namespace GestionProduits.Users.Api.Controllers;
 [Route("api/users")]
 public class UsersController : ControllerBase
 {
-    private readonly UsersDbContext  _db;
-    private readonly ICacheService   _cache;
+    private readonly UsersDbContext           _db;
+    private readonly ICacheService            _cache;
+    private readonly IHttpClientFactory       _http;
     private readonly ILogger<UsersController> _logger;
+    private readonly string _keycloakBaseUrl;
+    private readonly string _keycloakRealm;
+    private readonly string _keycloakAdminUser;
+    private readonly string _keycloakAdminPass;
 
     private const string StatsCacheKey = "users:stats";
     private static readonly ConcurrentDictionary<string, byte> _listKeys = new();
 
-    public UsersController(UsersDbContext db, ICacheService cache, ILogger<UsersController> logger)
+    public UsersController(UsersDbContext db, ICacheService cache, IHttpClientFactory http,
+        IConfiguration config, ILogger<UsersController> logger)
     {
-        _db     = db;
-        _cache  = cache;
-        _logger = logger;
+        _db                = db;
+        _cache             = cache;
+        _http              = http;
+        _logger            = logger;
+        _keycloakBaseUrl   = (config["Keycloak:BaseUrl"]      ?? "http://localhost:8090").TrimEnd('/');
+        _keycloakRealm     = config["Keycloak:Realm"]         ?? "gestionproduits";
+        _keycloakAdminUser = config["Keycloak:AdminUser"]     ?? "admin";
+        _keycloakAdminPass = config["Keycloak:AdminPassword"] ?? "admin";
     }
 
     [HttpGet("me")]
@@ -55,6 +68,9 @@ public class UsersController : ControllerBase
     {
         var user = await GetCurrentUser();
         if (user is null) return Unauthorized();
+
+        if (user.PasswordHash == "keycloak-managed")
+            return BadRequest(new { message = "Le changement de mot de passe doit se faire via le portail Keycloak (http://localhost:8090)" });
 
         if (!BCrypt.Net.BCrypt.Verify(dto.CurrentPassword, user.PasswordHash))
             return BadRequest(new { message = "Mot de passe actuel incorrect" });
@@ -103,16 +119,37 @@ public class UsersController : ControllerBase
     [Authorize(Roles = "Admin")]
     public async Task<ActionResult<UserDto>> Create(CreateUserAdminDto dto)
     {
-        if (await _db.Users.AnyAsync(u => u.Email == dto.Email.ToLower()))
+        var email     = dto.Email.ToLower().Trim();
+        var firstName = dto.FirstName.Trim();
+        var lastName  = dto.LastName.Trim();
+        var role      = dto.Role ?? "User";
+
+        if (await _db.Users.AnyAsync(u => u.Email == email))
             return Conflict(new { message = "Email déjà utilisé" });
+
+        var userId = Guid.NewGuid();
+
+        // Créer l'utilisateur dans Keycloak
+        var adminToken = await GetKeycloakAdminTokenAsync();
+        if (adminToken is not null)
+        {
+            var created = await CreateKeycloakUserAsync(adminToken, userId, firstName, lastName, email, dto.Password);
+            if (!created)
+                return Conflict(new { message = "Email déjà utilisé dans Keycloak ou erreur Keycloak" });
+        }
+        else
+        {
+            _logger.LogWarning("Impossible d'obtenir le token admin Keycloak — utilisateur {Id} créé en local seulement", userId);
+        }
 
         var user = new User
         {
-            FirstName    = dto.FirstName.Trim(),
-            LastName     = dto.LastName.Trim(),
-            Email        = dto.Email.ToLower().Trim(),
-            PasswordHash = BCrypt.Net.BCrypt.HashPassword(dto.Password),
-            Role         = dto.Role
+            Id           = userId,
+            FirstName    = firstName,
+            LastName     = lastName,
+            Email        = email,
+            PasswordHash = "keycloak-managed",
+            Role         = role
         };
 
         _db.Users.Add(user);
@@ -190,6 +227,104 @@ public class UsersController : ControllerBase
         return Ok(stats);
     }
 
+    // ── Keycloak Admin helpers ─────────────────────────────────────────────
+
+    private async Task<string?> GetKeycloakAdminTokenAsync()
+    {
+        try
+        {
+            using var client = _http.CreateClient("keycloak");
+            var res = await client.PostAsync(
+                $"{_keycloakBaseUrl}/realms/master/protocol/openid-connect/token",
+                new FormUrlEncodedContent(new[]
+                {
+                    ("grant_type", "password"),
+                    ("client_id",  "admin-cli"),
+                    ("username",   _keycloakAdminUser),
+                    ("password",   _keycloakAdminPass)
+                }));
+            if (!res.IsSuccessStatusCode) return null;
+            var token = await res.Content.ReadFromJsonAsync<KeycloakTokenResponse>();
+            return token?.AccessToken;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Keycloak admin token non disponible");
+            return null;
+        }
+    }
+
+    private async Task<bool> CreateKeycloakUserAsync(string adminToken, Guid userId,
+        string firstName, string lastName, string email, string password)
+    {
+        try
+        {
+            using var client = _http.CreateClient("keycloak");
+
+            var payload = new
+            {
+                id           = userId.ToString(),
+                username     = email,
+                email,
+                firstName,
+                lastName,
+                enabled      = true,
+                emailVerified = true,
+                credentials  = new[] { new { type = "password", value = password, temporary = false } }
+            };
+
+            using var req = new HttpRequestMessage(HttpMethod.Post,
+                $"{_keycloakBaseUrl}/admin/realms/{_keycloakRealm}/users");
+            req.Headers.Authorization =
+                new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", adminToken);
+            req.Content = JsonContent.Create(payload);
+
+            var res = await client.SendAsync(req);
+            if (!res.IsSuccessStatusCode) return false;
+
+            // Assigner le rôle "User"
+            await AssignKeycloakRoleAsync(client, adminToken, userId.ToString(), "User");
+            return true;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Erreur création Keycloak pour {Email}", email);
+            return false;
+        }
+    }
+
+    private async Task AssignKeycloakRoleAsync(HttpClient client, string adminToken,
+        string userId, string roleName)
+    {
+        try
+        {
+            using var roleReq = new HttpRequestMessage(HttpMethod.Get,
+                $"{_keycloakBaseUrl}/admin/realms/{_keycloakRealm}/roles/{roleName}");
+            roleReq.Headers.Authorization =
+                new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", adminToken);
+
+            var roleRes = await client.SendAsync(roleReq);
+            if (!roleRes.IsSuccessStatusCode) return;
+
+            var role = await roleRes.Content.ReadFromJsonAsync<KeycloakRoleDto>();
+            if (role is null) return;
+
+            using var assignReq = new HttpRequestMessage(HttpMethod.Post,
+                $"{_keycloakBaseUrl}/admin/realms/{_keycloakRealm}/users/{userId}/role-mappings/realm");
+            assignReq.Headers.Authorization =
+                new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", adminToken);
+            assignReq.Content = JsonContent.Create(new[] { role });
+
+            await client.SendAsync(assignReq);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Impossible d'assigner le rôle {Role} à {UserId}", roleName, userId);
+        }
+    }
+
+    // ── Private helpers ────────────────────────────────────────────────────
+
     private async Task InvalidateUserCacheAsync()
     {
         var keys = _listKeys.Keys.ToList();
@@ -211,4 +346,17 @@ public class UsersController : ControllerBase
 
     private static UserDto ToDto(User u) =>
         new(u.Id, u.FirstName, u.LastName, u.Email, u.Role, u.IsActive, u.CreatedAt);
+}
+
+file class KeycloakTokenResponse
+{
+    [JsonPropertyName("access_token")] public string AccessToken { get; set; } = "";
+}
+
+file class KeycloakRoleDto
+{
+    [JsonPropertyName("id")]         public string Id         { get; set; } = "";
+    [JsonPropertyName("name")]       public string Name       { get; set; } = "";
+    [JsonPropertyName("composite")]  public bool   Composite  { get; set; }
+    [JsonPropertyName("clientRole")] public bool   ClientRole { get; set; }
 }

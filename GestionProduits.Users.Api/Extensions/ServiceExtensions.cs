@@ -1,7 +1,8 @@
-using System.Text;
 using GestionProduits.Users.Api.Data;
+using GestionProduits.Users.Api.Middleware;
 using GestionProduits.Users.Api.Services.Implementations;
 using GestionProduits.Users.Api.Services.Interfaces;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
@@ -23,13 +24,13 @@ public static class ServiceExtensions
         });
 
         services.AddSingleton<ICacheService, CacheService>();
+        services.AddHttpClient("keycloak");
+        services.AddSingleton<IClaimsTransformation, KeycloakRoleClaimsTransformation>();
         return services;
     }
 
     public static IServiceCollection AddJwtAuthentication(this IServiceCollection services, IConfiguration configuration)
     {
-        var key = Encoding.UTF8.GetBytes(configuration["Jwt:Key"]!);
-
         services.AddAuthentication(options =>
         {
             options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
@@ -37,16 +38,13 @@ public static class ServiceExtensions
         })
         .AddJwtBearer(options =>
         {
+            options.Authority            = configuration["Keycloak:Authority"]!;
+            options.RequireHttpsMetadata = false;
             options.TokenValidationParameters = new TokenValidationParameters
             {
-                ValidateIssuerSigningKey = true,
-                IssuerSigningKey        = new SymmetricSecurityKey(key),
-                ValidateIssuer          = true,
-                ValidIssuer             = configuration["Jwt:Issuer"],
-                ValidateAudience        = true,
-                ValidAudience           = configuration["Jwt:Audience"],
-                ValidateLifetime        = true,
-                ClockSkew               = TimeSpan.Zero
+                ValidateAudience = false,
+                ValidateLifetime = true,
+                ClockSkew        = TimeSpan.Zero
             };
         });
 
