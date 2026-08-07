@@ -179,6 +179,29 @@ services:
       retries: 10
       start_period: 40s
 
+  dwh-api:
+    build:
+      context: ./GestionProduits.Dwh.Api
+      dockerfile: Dockerfile
+    container_name: gestionproduits-dwh
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Production
+      - ConnectionStrings__DefaultConnection=Host=postgres;Database=gestionproduits;Username=postgres;Password=postgres
+      - ConnectionStrings__Elasticsearch=http://elasticsearch:9200
+    ports:
+      - "5040:8080"
+    depends_on:
+      produits-api:
+        condition: service_healthy
+      users-api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:8080/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 40s
+
   gateway:
     build:
       context: ./GestionProduits.Gateway
@@ -189,6 +212,7 @@ services:
       - ReverseProxy__Clusters__auth-cluster__Destinations__auth__Address=http://auth-api:8080
       - ReverseProxy__Clusters__produits-cluster__Destinations__produits__Address=http://produits-api:8080
       - ReverseProxy__Clusters__users-cluster__Destinations__users__Address=http://users-api:8080
+      - ReverseProxy__Clusters__dwh-cluster__Destinations__dwh__Address=http://dwh-api:8080
     ports:
       - "5001:8080"
     depends_on:
@@ -197,6 +221,8 @@ services:
       produits-api:
         condition: service_healthy
       users-api:
+        condition: service_healthy
+      dwh-api:
         condition: service_healthy
     healthcheck:
       test: ["CMD-SHELL", "curl -sf http://localhost:8080/health || exit 1"]
