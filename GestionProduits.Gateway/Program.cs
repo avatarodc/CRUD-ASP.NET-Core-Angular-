@@ -5,6 +5,7 @@ builder.Services.AddReverseProxy()
 
 var app = builder.Build();
 
+app.MapGet("/health", () => Results.Ok("healthy"));
 app.MapReverseProxy();
 
 app.Run();
