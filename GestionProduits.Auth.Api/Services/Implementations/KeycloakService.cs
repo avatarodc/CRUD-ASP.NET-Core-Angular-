@@ -207,7 +207,7 @@ public class KeycloakService : IKeycloakService
 
         var segment = parts[1];
         // Compléter le padding base64
-        segment = segment.Length % 4 switch
+        segment = (segment.Length % 4) switch
         {
             2 => segment + "==",
             3 => segment + "=",
