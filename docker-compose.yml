@@ -45,9 +45,9 @@ services:
     image: elasticsearch:8.13.4
     container_name: gestionproduits-elasticsearch
     environment:
-      - discovery.type=single-node        # mode mono-nœud (développement)
-      - xpack.security.enabled=false      # pas d'auth en dev (simplifie la config)
-      - ES_JAVA_OPTS=-Xms512m -Xmx512m   # limite RAM à 512 Mo
+      - discovery.type=single-node
+      - xpack.security.enabled=false
+      - ES_JAVA_OPTS=-Xms512m -Xmx512m
     ports:
       - "9200:9200"
     volumes:
@@ -64,30 +64,44 @@ services:
     environment:
       - ELASTICSEARCH_HOSTS=http://elasticsearch:9200
     ports:
-      - "5601:5601"   # Interface Kibana accessible sur http://localhost:5601
+      - "5601:5601"
     depends_on:
       elasticsearch:
         condition: service_healthy
 
-  # ── Application ────────────────────────────────────────────────────────
-  gateway:
+  # ── Microservices ───────────────────────────────────────────────────────
+  auth-api:
     build:
-      context: ./GestionProduits.Gateway
+      context: ./GestionProduits.Auth.Api
       dockerfile: Dockerfile
-    container_name: gestionproduits-gateway
+    container_name: gestionproduits-auth
     environment:
       - ASPNETCORE_ENVIRONMENT=Production
-      - ReverseProxy__Clusters__api-cluster__Destinations__api__Address=http://api:8080
+      - ConnectionStrings__DefaultConnection=Host=postgres;Database=gestionproduits;Username=postgres;Password=postgres
+      - ConnectionStrings__Elasticsearch=http://elasticsearch:9200
+      - Jwt__Key=GestionProduits_SuperSecretKey_2026_JWT_Auth_ISI!
+      - Jwt__Issuer=GestionProduitsApi
+      - Jwt__Audience=GestionProduitsApp
+      - Services__UsersApi=http://users-api:8080
     ports:
-      - "5001:8080"
+      - "5010:8080"
     depends_on:
-      - api
+      postgres:
+        condition: service_healthy
+      elasticsearch:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:8080/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 40s
 
-  api:
+  produits-api:
     build:
-      context: ./GestionProduits.Api
+      context: ./GestionProduits.Produits.Api
       dockerfile: Dockerfile
-    container_name: gestionproduits-api
+    container_name: gestionproduits-produits
     environment:
       - ASPNETCORE_ENVIRONMENT=Production
       - ConnectionStrings__DefaultConnection=Host=postgres;Database=gestionproduits;Username=postgres;Password=postgres
@@ -97,7 +111,7 @@ services:
       - Jwt__Issuer=GestionProduitsApi
       - Jwt__Audience=GestionProduitsApp
     ports:
-      - "5000:8080"
+      - "5020:8080"
     depends_on:
       postgres:
         condition: service_healthy
@@ -105,6 +119,44 @@ services:
         condition: service_healthy
       elasticsearch:
         condition: service_healthy
+
+  users-api:
+    build:
+      context: ./GestionProduits.Users.Api
+      dockerfile: Dockerfile
+    container_name: gestionproduits-users
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Production
+      - ConnectionStrings__DefaultConnection=Host=postgres;Database=gestionproduits;Username=postgres;Password=postgres
+      - ConnectionStrings__Redis=redis:6379
+      - ConnectionStrings__Elasticsearch=http://elasticsearch:9200
+      - Jwt__Key=GestionProduits_SuperSecretKey_2026_JWT_Auth_ISI!
+      - Jwt__Issuer=GestionProduitsApi
+      - Jwt__Audience=GestionProduitsApp
+    ports:
+      - "5030:8080"
+    depends_on:
+      auth-api:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  gateway:
+    build:
+      context: ./GestionProduits.Gateway
+      dockerfile: Dockerfile
+    container_name: gestionproduits-gateway
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Production
+      - ReverseProxy__Clusters__auth-cluster__Destinations__auth__Address=http://auth-api:8080
+      - ReverseProxy__Clusters__produits-cluster__Destinations__produits__Address=http://produits-api:8080
+      - ReverseProxy__Clusters__users-cluster__Destinations__users__Address=http://users-api:8080
+    ports:
+      - "5001:8080"
+    depends_on:
+      - auth-api
+      - produits-api
+      - users-api
 
   web:
     build:
@@ -114,7 +166,7 @@ services:
     ports:
       - "4200:80"
     depends_on:
-      - api
+      - gateway
 
 volumes:
   pgdata:
