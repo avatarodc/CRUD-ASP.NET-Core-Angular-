@@ -1,4 +1,4 @@
 export const environment = {
   production: true,
-  apiUrl: 'https://api.gestionproduits.com'
+  apiUrl: 'http://localhost:5001'
 };

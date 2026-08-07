@@ -13,6 +13,9 @@ logs/
 # ASP.NET Core
 appsettings.Production.json
 
+# Secrets locaux — ne jamais committer
+.env
+
 # Angular
 node_modules/
 dist/

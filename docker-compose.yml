@@ -1,0 +1,247 @@
+services:
+
+  postgres:
+    image: postgres:16-alpine
+    container_name: gestionproduits-db
+    environment:
+      POSTGRES_DB: gestionproduits
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    container_name: gestionproduits-redis
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  minio:
+    image: minio/minio:latest
+    container_name: gestionproduits-minio
+    command: server /data --console-address ":9001"
+    environment:
+      - MINIO_ROOT_USER=minioadmin
+      - MINIO_ROOT_PASSWORD=minioadmin123
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - miniodata:/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:9000/minio/health/live || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+
+  pgadmin:
+    image: dpage/pgadmin4:latest
+    container_name: gestionproduits-pgadmin
+    environment:
+      - PGADMIN_DEFAULT_EMAIL=admin@admin.com
+      - PGADMIN_DEFAULT_PASSWORD=admin
+    ports:
+      - "5050:80"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  # ── ELK Stack ──────────────────────────────────────────────────────────
+  elasticsearch:
+    image: elasticsearch:8.13.4
+    container_name: gestionproduits-elasticsearch
+    environment:
+      - discovery.type=single-node
+      - xpack.security.enabled=false
+      - ES_JAVA_OPTS=-Xms512m -Xmx512m
+    ports:
+      - "9200:9200"
+    volumes:
+      - esdata:/usr/share/elasticsearch/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -s http://localhost:9200/_cluster/health | grep -q '\"status\":\"green\"\\|\"status\":\"yellow\"'"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+
+  kibana:
+    image: kibana:8.13.4
+    container_name: gestionproduits-kibana
+    environment:
+      - ELASTICSEARCH_HOSTS=http://elasticsearch:9200
+    ports:
+      - "5601:5601"
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+
+  # ── Microservices ───────────────────────────────────────────────────────
+  auth-api:
+    build:
+      context: ./GestionProduits.Auth.Api
+      dockerfile: Dockerfile
+    container_name: gestionproduits-auth
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Production
+      - ConnectionStrings__DefaultConnection=Host=postgres;Database=gestionproduits;Username=postgres;Password=postgres
+      - ConnectionStrings__Elasticsearch=http://elasticsearch:9200
+      - Jwt__Key=GestionProduits_SuperSecretKey_2026_JWT_Auth_ISI!
+      - Jwt__Issuer=GestionProduitsApi
+      - Jwt__Audience=GestionProduitsApp
+      - Services__UsersApi=http://users-api:8080
+    ports:
+      - "5010:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      elasticsearch:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:8080/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 40s
+
+  produits-api:
+    build:
+      context: ./GestionProduits.Produits.Api
+      dockerfile: Dockerfile
+    container_name: gestionproduits-produits
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Production
+      - ConnectionStrings__DefaultConnection=Host=postgres;Database=gestionproduits;Username=postgres;Password=postgres
+      - ConnectionStrings__Redis=redis:6379
+      - ConnectionStrings__Elasticsearch=http://elasticsearch:9200
+      - Jwt__Key=GestionProduits_SuperSecretKey_2026_JWT_Auth_ISI!
+      - Jwt__Issuer=GestionProduitsApi
+      - Jwt__Audience=GestionProduitsApp
+      - MinIO__Endpoint=minio:9000
+      - MinIO__AccessKey=minioadmin
+      - MinIO__SecretKey=minioadmin123
+      - MinIO__BucketName=produits-images
+      - MinIO__UseSSL=false
+    ports:
+      - "5020:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      elasticsearch:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:8080/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 40s
+
+  users-api:
+    build:
+      context: ./GestionProduits.Users.Api
+      dockerfile: Dockerfile
+    container_name: gestionproduits-users
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Production
+      - ConnectionStrings__DefaultConnection=Host=postgres;Database=gestionproduits;Username=postgres;Password=postgres
+      - ConnectionStrings__Redis=redis:6379
+      - ConnectionStrings__Elasticsearch=http://elasticsearch:9200
+      - Jwt__Key=GestionProduits_SuperSecretKey_2026_JWT_Auth_ISI!
+      - Jwt__Issuer=GestionProduitsApi
+      - Jwt__Audience=GestionProduitsApp
+    ports:
+      - "5030:8080"
+    depends_on:
+      auth-api:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:8080/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 40s
+
+  dwh-api:
+    build:
+      context: ./GestionProduits.Dwh.Api
+      dockerfile: Dockerfile
+    container_name: gestionproduits-dwh
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Production
+      - ConnectionStrings__DefaultConnection=Host=postgres;Database=gestionproduits;Username=postgres;Password=postgres
+      - ConnectionStrings__Elasticsearch=http://elasticsearch:9200
+    ports:
+      - "5040:8080"
+    depends_on:
+      produits-api:
+        condition: service_healthy
+      users-api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:8080/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 40s
+
+  gateway:
+    build:
+      context: ./GestionProduits.Gateway
+      dockerfile: Dockerfile
+    container_name: gestionproduits-gateway
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Production
+      - ReverseProxy__Clusters__auth-cluster__Destinations__auth__Address=http://auth-api:8080
+      - ReverseProxy__Clusters__produits-cluster__Destinations__produits__Address=http://produits-api:8080
+      - ReverseProxy__Clusters__users-cluster__Destinations__users__Address=http://users-api:8080
+      - ReverseProxy__Clusters__dwh-cluster__Destinations__dwh__Address=http://dwh-api:8080
+    ports:
+      - "5001:8080"
+    depends_on:
+      auth-api:
+        condition: service_healthy
+      produits-api:
+        condition: service_healthy
+      users-api:
+        condition: service_healthy
+      dwh-api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:8080/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  web:
+    build:
+      context: ./gestion-produits-app
+      dockerfile: Dockerfile
+    container_name: gestionproduits-web
+    ports:
+      - "4200:80"
+    depends_on:
+      - gateway
+
+volumes:
+  pgdata:
+  esdata:
+  miniodata:
