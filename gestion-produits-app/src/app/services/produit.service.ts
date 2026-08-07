@@ -1,7 +1,7 @@
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { Observable, throwError } from 'rxjs';
-import { catchError, shareReplay, tap } from 'rxjs/operators';
+import { Observable, of, throwError } from 'rxjs';
+import { catchError, map, shareReplay, tap } from 'rxjs/operators';
 import { Produit, CreateProduitDto, UpdateProduitDto } from '../models/produit.model';
 import { environment } from '../../environments/environment';
 
@@ -56,6 +56,22 @@ export class ProduitService {
 
   deleteProduit(id: number): Observable<void> {
     return this.http.delete<void>(`${this.apiUrl}/${id}`).pipe(
+      tap(() => this.invalidate()),
+      catchError(error => throwError(() => error))
+    );
+  }
+
+  getImageBlob(id: number): Observable<string> {
+    return this.http.get(`${this.apiUrl}/${id}/image`, { responseType: 'blob' }).pipe(
+      map(blob => URL.createObjectURL(blob)),
+      catchError(() => of(''))
+    );
+  }
+
+  uploadImage(id: number, file: File): Observable<{ objectKey: string; message: string }> {
+    const fd = new FormData();
+    fd.append('file', file);
+    return this.http.post<{ objectKey: string; message: string }>(`${this.apiUrl}/${id}/image`, fd).pipe(
       tap(() => this.invalidate()),
       catchError(error => throwError(() => error))
     );

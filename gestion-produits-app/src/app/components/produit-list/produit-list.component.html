@@ -133,6 +133,74 @@
     <form [formGroup]="form" (ngSubmit)="onSubmit()">
       <div class="modal-body">
 
+        <!-- ── Image (edit mode uniquement) ────────────────────── -->
+        <div class="image-section" *ngIf="isEditMode">
+          <p class="field-label">Image du produit</p>
+
+          <div class="image-row">
+            <!-- Vignette courante ou placeholder -->
+            <div class="img-thumb-wrap">
+              <img *ngIf="currentImageUrl && !isLoadingImage"
+                   [src]="currentImageUrl"
+                   alt="Image actuelle"
+                   class="img-thumb">
+              <div *ngIf="!currentImageUrl || isLoadingImage" class="img-placeholder">
+                <span *ngIf="isLoadingImage" class="btn-spinner img-spinner"></span>
+                <svg *ngIf="!isLoadingImage" width="22" height="22" fill="none"
+                     stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+                  <rect x="3" y="3" width="18" height="18" rx="2"/>
+                  <circle cx="8.5" cy="8.5" r="1.5"/>
+                  <polyline points="21 15 16 10 5 21"/>
+                </svg>
+              </div>
+            </div>
+
+            <!-- Contrôles d'upload -->
+            <div class="img-upload-ctrl">
+              <label class="file-label" [class.has-file]="selectedFile">
+                <input type="file"
+                       accept="image/jpeg,image/png,image/gif,image/webp"
+                       (change)="onFileSelect($event)"
+                       style="display:none">
+                <svg width="13" height="13" fill="none" stroke="currentColor"
+                     stroke-width="2.2" viewBox="0 0 24 24">
+                  <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/>
+                  <polyline points="17 8 12 3 7 8"/>
+                  <line x1="12" y1="3" x2="12" y2="15"/>
+                </svg>
+                <span>{{ selectedFile ? selectedFile.name : 'Choisir un fichier' }}</span>
+              </label>
+              <p class="upload-hint">JPG, PNG, GIF, WEBP · max 5 Mo</p>
+            </div>
+          </div>
+
+          <!-- Aperçu local avant envoi -->
+          <div class="img-local-preview" *ngIf="imagePreview">
+            <img [src]="imagePreview" alt="Aperçu" class="img-preview-thumb">
+            <span class="preview-label">Aperçu avant envoi</span>
+          </div>
+
+          <!-- Messages d'état -->
+          <p class="img-msg img-err" *ngIf="imageError">{{ imageError }}</p>
+          <p class="img-msg img-ok"  *ngIf="imageSuccess">{{ imageSuccess }}</p>
+
+          <!-- Bouton d'upload -->
+          <div class="img-btn-row">
+            <button type="button" class="btn-upload"
+              [disabled]="!selectedFile || isUploadingImage"
+              (click)="onUploadImage()">
+              <span class="btn-spinner" *ngIf="isUploadingImage"></span>
+              <svg *ngIf="!isUploadingImage" width="13" height="13" fill="none"
+                   stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/>
+                <polyline points="17 8 12 3 7 8"/>
+                <line x1="12" y1="3" x2="12" y2="15"/>
+              </svg>
+              {{ isUploadingImage ? 'Envoi...' : 'Envoyer l\'image' }}
+            </button>
+          </div>
+        </div>
+
         <div class="field full">
           <label class="field-label">Nom du produit <span class="req">*</span></label>
           <input type="text" class="field-input" formControlName="nom"

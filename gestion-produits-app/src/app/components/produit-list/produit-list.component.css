@@ -500,3 +500,148 @@
 .delete-body { padding: 20px 24px 24px; }
 .delete-msg { font-size: 14px; color: var(--text-base); line-height: 1.55; }
 .delete-name { color: var(--text-bright); font-weight: 600; }
+
+/* ── Modal scrollable quand image section présente ──────────── */
+.modal { max-height: 92vh; display: flex; flex-direction: column; overflow: hidden; }
+.modal-body { overflow-y: auto; }
+
+/* ── Image section ───────────────────────────────────────────── */
+.image-section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--border);
+}
+
+.image-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+}
+
+/* Vignette courante */
+.img-thumb-wrap { flex-shrink: 0; }
+
+.img-thumb {
+  width: 80px;
+  height: 80px;
+  object-fit: cover;
+  border-radius: var(--r-md);
+  border: 1px solid var(--border-md);
+  display: block;
+}
+
+.img-placeholder {
+  width: 80px;
+  height: 80px;
+  border-radius: var(--r-md);
+  border: 1px dashed var(--border-md);
+  background: var(--bg-elevated);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-muted);
+}
+
+.img-spinner { border-color: rgba(99,122,223,0.2); border-top-color: var(--accent); }
+
+/* Contrôles upload */
+.img-upload-ctrl {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  justify-content: center;
+  min-width: 0;
+}
+
+.file-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-md);
+  border-radius: var(--r-sm);
+  color: var(--text-base);
+  font-size: 13px;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.file-label:hover {
+  background: var(--bg-hover);
+  color: var(--text-bright);
+  border-color: var(--accent);
+}
+
+.file-label.has-file {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.upload-hint {
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+/* Aperçu local */
+.img-local-preview {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.img-preview-thumb {
+  width: 48px;
+  height: 48px;
+  object-fit: cover;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--border-md);
+  display: block;
+}
+
+.preview-label {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+/* Messages */
+.img-msg { font-size: 12.5px; margin: 0; }
+.img-err { color: var(--danger); }
+.img-ok  { color: var(--success); }
+
+/* Bouton upload */
+.img-btn-row { display: flex; justify-content: flex-end; }
+
+.btn-upload {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 16px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--accent);
+  border-radius: var(--r-sm);
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 500;
+  transition: background 0.15s, color 0.15s, opacity 0.15s;
+}
+
+.btn-upload:not(:disabled):hover {
+  background: var(--accent);
+  color: #fff;
+}
+
+.btn-upload:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+  border-color: var(--border-md);
+  color: var(--text-muted);
+}
