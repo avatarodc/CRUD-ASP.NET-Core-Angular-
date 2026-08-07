@@ -10,6 +10,7 @@ using GestionProduits.Produits.Api.Validators;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
+using Minio;
 
 namespace GestionProduits.Produits.Api.Extensions;
 
@@ -35,6 +36,18 @@ public static class ServiceExtensions
         services.AddSingleton<ICacheService, CacheService>();
         services.AddAutoMapper(typeof(MappingProfile));
         services.AddValidatorsFromAssemblyContaining<CreateProduitDtoValidator>();
+
+        var minioEndpoint  = configuration["MinIO:Endpoint"]   ?? "localhost:9000";
+        var minioAccessKey = configuration["MinIO:AccessKey"]  ?? "minioadmin";
+        var minioSecretKey = configuration["MinIO:SecretKey"]  ?? "minioadmin123";
+        var minioUseSsl    = bool.Parse(configuration["MinIO:UseSSL"] ?? "false");
+
+        services.AddSingleton<IMinioClient>(new MinioClient()
+            .WithEndpoint(minioEndpoint)
+            .WithCredentials(minioAccessKey, minioSecretKey)
+            .WithSSL(minioUseSsl)
+            .Build());
+        services.AddScoped<IImageService, ImageService>();
 
         return services;
     }

@@ -28,6 +28,25 @@ services:
       timeout: 5s
       retries: 5
 
+  minio:
+    image: minio/minio:latest
+    container_name: gestionproduits-minio
+    command: server /data --console-address ":9001"
+    environment:
+      - MINIO_ROOT_USER=minioadmin
+      - MINIO_ROOT_PASSWORD=minioadmin123
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - miniodata:/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:9000/minio/health/live || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+
   pgadmin:
     image: dpage/pgadmin4:latest
     container_name: gestionproduits-pgadmin
@@ -110,6 +129,11 @@ services:
       - Jwt__Key=GestionProduits_SuperSecretKey_2026_JWT_Auth_ISI!
       - Jwt__Issuer=GestionProduitsApi
       - Jwt__Audience=GestionProduitsApp
+      - MinIO__Endpoint=minio:9000
+      - MinIO__AccessKey=minioadmin
+      - MinIO__SecretKey=minioadmin123
+      - MinIO__BucketName=produits-images
+      - MinIO__UseSSL=false
     ports:
       - "5020:8080"
     depends_on:
@@ -118,6 +142,8 @@ services:
       redis:
         condition: service_healthy
       elasticsearch:
+        condition: service_healthy
+      minio:
         condition: service_healthy
     healthcheck:
       test: ["CMD-SHELL", "curl -sf http://localhost:8080/health || exit 1"]
@@ -192,3 +218,4 @@ services:
 volumes:
   pgdata:
   esdata:
+  miniodata:

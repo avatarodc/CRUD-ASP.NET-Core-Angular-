@@ -11,12 +11,14 @@ namespace GestionProduits.Produits.Api.Controllers;
 public class ProduitsController : ControllerBase
 {
     private readonly IProduitService _service;
+    private readonly IImageService _imageService;
     private readonly ILogger<ProduitsController> _logger;
 
-    public ProduitsController(IProduitService service, ILogger<ProduitsController> logger)
+    public ProduitsController(IProduitService service, IImageService imageService, ILogger<ProduitsController> logger)
     {
-        _service = service;
-        _logger  = logger;
+        _service      = service;
+        _imageService = imageService;
+        _logger       = logger;
     }
 
     [HttpGet]
@@ -49,5 +51,38 @@ public class ProduitsController : ControllerBase
     {
         var deleted = await _service.DeleteAsync(id);
         return deleted ? NoContent() : NotFound(new { message = $"Produit {id} non trouvé" });
+    }
+
+    [HttpPost("{id:int}/image")]
+    [Consumes("multipart/form-data")]
+    public async Task<IActionResult> UploadImage(int id, IFormFile file)
+    {
+        if (file is null || file.Length == 0)
+            return BadRequest(new { message = "Fichier image requis" });
+
+        var allowed = new[] { "image/jpeg", "image/png", "image/gif", "image/webp" };
+        if (!allowed.Contains(file.ContentType.ToLowerInvariant()))
+            return BadRequest(new { message = "Type non supporté. Formats acceptés : jpeg, png, gif, webp" });
+
+        using var ms = new MemoryStream();
+        await file.CopyToAsync(ms);
+        ms.Position = 0;
+
+        var key = await _imageService.UploadProductImageAsync(id, ms, file.FileName, file.ContentType);
+        if (key is null)
+            return NotFound(new { message = $"Produit {id} non trouvé" });
+
+        _logger.LogInformation("Image uploadée pour produit {Id}: {Key}", id, key);
+        return Ok(new { objectKey = key, message = "Image uploadée avec succès" });
+    }
+
+    [HttpGet("{id:int}/image")]
+    public async Task<IActionResult> DownloadImage(int id)
+    {
+        var result = await _imageService.DownloadProductImageAsync(id);
+        if (result is null)
+            return NotFound(new { message = $"Aucune image pour le produit {id}" });
+
+        return File(result.Value.Data, result.Value.ContentType, result.Value.FileName);
     }
 }
