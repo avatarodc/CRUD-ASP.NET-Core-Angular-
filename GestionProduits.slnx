@@ -1,0 +1,8 @@
+<Solution>
+  <Project Path="GestionProduits.Api/GestionProduits.Api.csproj" />
+  <Project Path="GestionProduits.Auth.Api/GestionProduits.Auth.Api.csproj" />
+  <Project Path="GestionProduits.Dwh.Api/GestionProduits.Dwh.Api.csproj" />
+  <Project Path="GestionProduits.Gateway/GestionProduits.Gateway.csproj" />
+  <Project Path="GestionProduits.Produits.Api/GestionProduits.Produits.Api.csproj" />
+  <Project Path="GestionProduits.Users.Api/GestionProduits.Users.Api.csproj" />
+</Solution>

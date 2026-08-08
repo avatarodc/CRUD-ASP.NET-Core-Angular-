@@ -30,21 +30,23 @@ public class AuthController : ControllerBase
         var email     = dto.Email.ToLower().Trim();
         var createdAt = DateTime.UtcNow;
 
-        var (success, error) = await _keycloak.RegisterAsync(userId, firstName, lastName, email, dto.Password);
+        var (success, keycloakId, error) = await _keycloak.RegisterAsync(userId, firstName, lastName, email, dto.Password);
         if (!success)
             return Conflict(new { message = error ?? "Erreur lors de l'inscription" });
 
-        await SyncProfileWithUsersApi(userId, firstName, lastName, email, "User", createdAt);
+        // Utiliser l'UUID Keycloak réel (≠ notre userId local) pour que sub == public.users.Id
+        var actualId = keycloakId!.Value;
+        await SyncProfileWithUsersApi(actualId, firstName, lastName, email, "User", createdAt);
 
         var token = await _keycloak.LoginAsync(email, dto.Password);
         if (token is null)
-            return Ok(new AuthResponseDto("", "", new UserDto(userId, firstName, lastName, email, "User", true, createdAt)));
+            return Ok(new AuthResponseDto("", "", new UserDto(actualId, firstName, lastName, email, "User", true, createdAt)));
 
         var claims = KeycloakService.DecodePayload(token.AccessToken);
         return Ok(new AuthResponseDto(
             token.AccessToken,
             token.RefreshToken,
-            new UserDto(userId, firstName, lastName, email, claims.Role, true, createdAt)));
+            new UserDto(actualId, firstName, lastName, email, claims.Role, true, createdAt)));
     }
 
     [HttpPost("login")]

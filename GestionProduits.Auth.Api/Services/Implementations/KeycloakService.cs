@@ -55,26 +55,25 @@ public class KeycloakService : IKeycloakService
         return raw is null ? null : new KeycloakTokenResult(raw.AccessToken, raw.RefreshToken, raw.ExpiresIn);
     }
 
-    public async Task<(bool Success, string? Error)> RegisterAsync(
+    public async Task<(bool Success, Guid? ActualId, string? Error)> RegisterAsync(
         Guid id, string firstName, string lastName, string email, string password)
     {
         var adminToken = await GetAdminTokenAsync();
         if (adminToken is null)
-            return (false, "Impossible d'obtenir le token admin Keycloak");
+            return (false, null, "Impossible d'obtenir le token admin Keycloak");
 
         using var client = _factory.CreateClient("keycloak");
 
-        // 1. Créer l'utilisateur avec l'UUID choisi
+        // 1. Créer l'utilisateur (Keycloak génère son propre UUID, l'id envoyé est ignoré)
         var userPayload = new
         {
-            id           = id.ToString(),
-            username     = email,
+            username      = email,
             email,
             firstName,
             lastName,
-            enabled      = true,
+            enabled       = true,
             emailVerified = true,
-            credentials  = new[] { new { type = "password", value = password, temporary = false } }
+            credentials   = new[] { new { type = "password", value = password, temporary = false } }
         };
 
         using var createReq = new HttpRequestMessage(HttpMethod.Post,
@@ -86,19 +85,33 @@ public class KeycloakService : IKeycloakService
         var createRes = await client.SendAsync(createReq);
 
         if (createRes.StatusCode == System.Net.HttpStatusCode.Conflict)
-            return (false, "Email déjà utilisé");
+            return (false, null, "Email déjà utilisé");
 
         if (!createRes.IsSuccessStatusCode)
         {
             var err = await createRes.Content.ReadAsStringAsync();
             _logger.LogError("Keycloak register échoué : {Status} {Body}", createRes.StatusCode, err);
-            return (false, "Erreur lors de la création dans Keycloak");
+            return (false, null, "Erreur lors de la création dans Keycloak");
         }
 
-        // 2. Assigner le rôle "User" au nouvel utilisateur
-        await AssignRealmRoleAsync(client, adminToken, id.ToString(), "User");
+        // 2. Extraire l'UUID réel depuis le header Location
+        // Format : http://keycloak:8080/admin/realms/{realm}/users/{uuid}
+        var location = createRes.Headers.Location?.ToString();
+        var rawId    = location?.Split('/').Last();
+        if (string.IsNullOrEmpty(rawId) || !Guid.TryParse(rawId, out var actualId))
+        {
+            _logger.LogError("Header Location absent ou invalide après création Keycloak : {Location}", location);
+            return (false, null, "Impossible de récupérer l'ID Keycloak du nouvel utilisateur");
+        }
 
-        return (true, null);
+        _logger.LogInformation("User créé dans Keycloak : keycloakId={KcId}", actualId);
+
+        // 3. Assigner le rôle "User" — échec bloquant (un compte sans rôle est invalide)
+        var roleAssigned = await AssignRealmRoleAsync(client, adminToken, actualId.ToString(), "User");
+        if (!roleAssigned)
+            return (false, null, "Utilisateur créé dans Keycloak mais rôle 'User' non assigné — état invalide");
+
+        return (true, actualId, null);
     }
 
     public async Task<KeycloakTokenResult?> RefreshAsync(string refreshToken)
@@ -162,39 +175,46 @@ public class KeycloakService : IKeycloakService
         return raw?.AccessToken;
     }
 
-    private async Task AssignRealmRoleAsync(HttpClient client, string adminToken, string userId, string roleName)
+    private async Task<bool> AssignRealmRoleAsync(HttpClient client, string adminToken, string userId, string roleName)
     {
-        try
+        // GET représentation du rôle (id + name requis dans le body du POST)
+        using var roleReq = new HttpRequestMessage(HttpMethod.Get,
+            $"{_baseUrl}/admin/realms/{_realm}/roles/{roleName}");
+        roleReq.Headers.Authorization =
+            new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", adminToken);
+
+        var roleRes = await client.SendAsync(roleReq);
+        if (!roleRes.IsSuccessStatusCode)
         {
-            // Récupérer la représentation du rôle (id + name)
-            using var roleReq = new HttpRequestMessage(HttpMethod.Get,
-                $"{_baseUrl}/admin/realms/{_realm}/roles/{roleName}");
-            roleReq.Headers.Authorization =
-                new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", adminToken);
-
-            var roleRes = await client.SendAsync(roleReq);
-            if (!roleRes.IsSuccessStatusCode)
-            {
-                _logger.LogWarning("Rôle {Role} introuvable dans le realm {Realm}", roleName, _realm);
-                return;
-            }
-
-            var role = await roleRes.Content.ReadFromJsonAsync<KeycloakRole>();
-            if (role is null) return;
-
-            // Assigner le rôle à l'utilisateur
-            using var assignReq = new HttpRequestMessage(HttpMethod.Post,
-                $"{_baseUrl}/admin/realms/{_realm}/users/{userId}/role-mappings/realm");
-            assignReq.Headers.Authorization =
-                new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", adminToken);
-            assignReq.Content = JsonContent.Create(new[] { role });
-
-            await client.SendAsync(assignReq);
+            _logger.LogError("GET rôle {Role} échoué : {Status}", roleName, roleRes.StatusCode);
+            return false;
         }
-        catch (Exception ex)
+
+        var role = await roleRes.Content.ReadFromJsonAsync<KeycloakRole>();
+        if (role is null || string.IsNullOrEmpty(role.Id))
         {
-            _logger.LogWarning(ex, "Impossible d'assigner le rôle {Role} à {UserId}", roleName, userId);
+            _logger.LogError("Désérialisation du rôle {Role} échouée ou Id manquant", roleName);
+            return false;
         }
+
+        // POST assignation du rôle — body : tableau de RoleRepresentation complet
+        using var assignReq = new HttpRequestMessage(HttpMethod.Post,
+            $"{_baseUrl}/admin/realms/{_realm}/users/{userId}/role-mappings/realm");
+        assignReq.Headers.Authorization =
+            new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", adminToken);
+        assignReq.Content = JsonContent.Create(new[] { role });
+
+        var assignRes = await client.SendAsync(assignReq);
+        if (!assignRes.IsSuccessStatusCode)
+        {
+            var body = await assignRes.Content.ReadAsStringAsync();
+            _logger.LogError("POST role-mappings/realm échoué : {Status} | userId={UserId} | body={Body}",
+                assignRes.StatusCode, userId, body);
+            return false;
+        }
+
+        _logger.LogInformation("Rôle {Role} assigné à userId={UserId}", roleName, userId);
+        return true;
     }
 
     // ── Décodage JWT (sans re-validation de signature) ───────────────────
